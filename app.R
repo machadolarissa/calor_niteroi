@@ -218,6 +218,27 @@ css <- paste0(css, ".bslib-sidebar-layout>.sidebar{background:transparent !impor
   ".bslib-sidebar-layout>.sidebar>.sidebar-content{background:", COR$cinza, " !important;border-radius:8px;",
   "height:fit-content !important;flex:0 0 auto !important;margin:6px 8px 6px 0;padding:14px !important;}")
 
+# Visual igual ao painel de Estatisticas Vitais (cantos retos)
+css <- paste0(css, "
+body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
+.hdr{background:#194146;border-bottom:4px solid #df4e04;padding:14px 20px;}
+.hdr h1{font-size:22px;font-weight:700;color:#fff;}
+.hdr p{margin:4px 0 0;font-size:14px;}
+.hdr-sub{background:transparent;margin:10px 0 0;padding:6px 0 0;border-top:1px solid rgba(255,255,255,.3);text-align:center;font-size:13px;}
+.nav-tabs{background:#f3f7f6;border:0;border-bottom:1px solid #d3e3e0;padding:0 14px;}
+.nav-tabs .nav-link{color:#194146;font-weight:500;font-size:14px;border:0;margin:0;padding:15px;}
+.nav-tabs .nav-link:hover{color:#df4e04;background:transparent;}
+.nav-tabs .nav-link.active,.nav-tabs .nav-link.active:hover{background:#12b2aa;color:#fff;}
+.card{background:#fff;border:1px solid #d3e3e0;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.card-header{color:#194146;border-bottom:1px solid #d3e3e0;}
+.ch-titulo{font-size:16px;}
+.bslib-sidebar-layout>.sidebar>.sidebar-content{background:#f3f7f6 !important;border:1px solid #d3e3e0;border-radius:0 !important;}
+.aviso-sim{background:#fff4e5;border-color:#f7a941;}
+.titulo-pag{color:#194146;}
+.divisor{width:60px;background:#df4e04;}
+.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.kpi,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
+")
+
 cabecalho <- div(class = "hdr",
   div(class = "hdr-top",
     div(h1("Painel de Calor e Saúde"),
@@ -243,19 +264,35 @@ selo <- function(tipo) span(ESCOPO[[tipo]]$txt, class = "selo", style = paste0("
 ch <- function(titulo, escopo = NULL, dl = NULL) card_header(div(style = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;",
   span(titulo, class = "ch-titulo"),
   div(style = "display:flex;align-items:center;", lapply(escopo, selo),
-      if (!is.null(dl)) downloadLink(dl, label = icon("file-csv"), class = "dl-ic", title = "Baixar dados (CSV)"))))
+      if (!is.null(dl)) downloadLink(dl, label = icon("file-csv"), class = "dl-ic", title = "Baixar dados (CSV)"),
+      if (!is.null(dl) && grepl("^dl_(g_|rr$)", dl)) tags$a(href = "#", class = "dl-ic", title = "Baixar gráfico (PNG)",
+        onclick = sprintf("baixarPNG('%s'); return false;", if (dl == "dl_rr") "g_rr" else sub("^dl_", "", dl)), icon("image")))))
 nota <- function(...) p(..., class = "nota-graf")
 
 bloco_def <- function(...) div(class = "def-bloco", ...)
 def <- function(rotulo, texto) p(strong(paste0(rotulo, ": ")), texto, style = "margin:2px 0;")
 # Base comum dos graficos echarts: fonte, barra de ferramentas (salvar PNG) e paleta
-ec_base <- function(p, trigger = "axis") {
-  p |> e_text_style(fontFamily = "Segoe UI", color = COR$petroleo) |>
-    e_toolbox_feature(feature = "dataView", title = "Ver dados", readOnly = TRUE, lang = c("Dados", "Fechar", "Atualizar")) |>
-    e_toolbox_feature(feature = "saveAsImage", title = "Salvar imagem") |>
+# Padrao de cor dos desfechos: obito = laranja; internacao = azul da paleta
+COR_OBITO <- "#E04E05"; COR_INTERNA <- "#00526B"
+cor_desfecho <- function(v) if (isTRUE(startsWith(v, "internacoes"))) COR_INTERNA else COR_OBITO
+
+ec_base <- function(p, trigger = "axis", tipos = FALSE) {
+  p <- p |> e_text_style(fontFamily = "Segoe UI", color = COR$petroleo) |>
+    e_toolbox_feature(feature = "dataView", title = "Ver dados", readOnly = TRUE, lang = c("Dados", "Fechar", "Atualizar"))
+  if (tipos) p <- p |> e_toolbox_feature(feature = "magicType", type = list("line", "bar"), title = list(line = "Linhas", bar = "Barras"))
+  p <- p |> e_toolbox_feature(feature = "restore", title = "Restaurar") |>
+    e_toolbox_feature(feature = "saveAsImage", title = "Salvar PNG", pixelRatio = 2) |>
     e_grid(top = 70, containLabel = TRUE) |>
     e_tooltip(trigger = trigger) |>
     e_color(c(COR$laranja, COR$petroleo, COR$ambar, COR$turquesa, COR$verde))
+  # animacao de entrada (elementos aparecem em sequencia) e de atualizacao
+  p$x$opts$animation <- TRUE
+  p$x$opts$animationDuration <- 1400
+  p$x$opts$animationEasing <- "cubicOut"
+  p$x$opts$animationDelay <- htmlwidgets::JS("function(i){ return Math.min(i * 40, 900); }")
+  p$x$opts$animationDurationUpdate <- 800
+  p$x$opts$animationEasingUpdate <- "cubicInOut"
+  p
 }
 
 
@@ -268,10 +305,14 @@ rotulo_vul <- function(v) unname(ROT_VUL[v])
 # GeoJSON dos bairros (opcional). Casa o nome da feicao com a coluna bairro por comparacao sem acento/caixa.
 carregar_mapa <- function(arq = "dados/bairros_niteroi.geojson", bairros) {
   if (!file.exists(arq)) return(NULL)
-  chave <- function(x) toupper(trimws(iconv(as.character(x), to = "ASCII//TRANSLIT")))
+  chave <- function(x) {
+    k <- gsub("[^A-Z0-9]", "", toupper(iconv(as.character(x), to = "ASCII//TRANSLIT")))
+    k[k == "BAIRRODEFATIMA"] <- "FATIMA"; k[k == "VITALBRAZIL"] <- "VITALBRASIL"
+    k
+  }
   gj <- tryCatch(jsonlite::fromJSON(arq, simplifyVector = FALSE), error = function(e) NULL)
   if (is.null(gj) || is.null(gj$features)) return(NULL)
-  campos <- c("bairro", "BAIRRO", "Bairro", "nome", "NOME", "name", "NM_BAIRRO", "NM_BAIRR")
+  campos <- c("bairro", "BAIRRO", "Bairro", "nome", "NOME", "name", "NM_BAIRRO", "NM_BAIRR", "tx_nome")
   gj$features <- lapply(gj$features, function(f) {
     cp <- intersect(campos, names(f$properties))
     nm <- if (length(cp)) f$properties[[cp[1]]] else ""
@@ -322,8 +363,40 @@ kpi_ec <- function(valor, rotulo, cor) {
     list(text = as.character(valor), left = "center", top = "40%", textStyle = list(color = "#fff", fontSize = 36, fontWeight = "bold", fontFamily = "Segoe UI")))))
 }
 
+# Botoes "Filtros" e "Limpar filtros" (borracha); os filtros abrem em um quadro acima dos graficos
+com_filtros <- function(id, ..., filtros) {
+  quadro <- paste0(id, "_filtros")
+  div(style = "padding:0 16px;",
+    div(class = "filtros-botoes",
+      tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = sprintf("abrirFiltros('%s')", quadro), icon("filter"), " Filtros"),
+      actionButton(paste0(id, "_limpar"), "Limpar filtros", icon = icon("eraser"), class = "btn-sm btn-filtro")),
+    div(id = quadro, class = "filtros-quadro sidebar-box", style = "display:none;", filtros),
+    ...)
+}
+js_botoes <- "
+function abrirFiltros(id){ $('#' + id).slideToggle(200, function(){ $(this).trigger($(this).is(':visible') ? 'shown' : 'hidden'); $(window).trigger('resize'); }); }
+function baixarPNG(id){
+  var el = document.getElementById(id), g = el && echarts.getInstanceByDom(el);
+  if (!g) return;
+  var a = document.createElement('a');
+  a.href = g.getDataURL({type: 'png', pixelRatio: 2, backgroundColor: '#fff'});
+  a.download = id + '.png';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+"
+css <- paste0(css, "
+.filtros-botoes{display:flex;gap:8px;margin-bottom:12px;}
+.btn-filtro{background:#fff;border:1px solid #12b2aa;color:#194146;}
+.btn-filtro:hover,.btn-filtro:focus{background:#12b2aa;border-color:#12b2aa;color:#fff;}
+.filtros-quadro{background:#f3f7f6 !important;border:1px solid #d3e3e0;padding:14px;margin-bottom:14px;columns:3 260px;column-gap:24px;}
+.filtros-quadro h6{break-after:avoid;}
+.filtros-quadro .shiny-input-container{break-inside:avoid;width:100%;}
+.filtros-quadro .def-bloco{break-inside:avoid;}
+.dl-ic{margin-left:8px;}
+")
+
 # ---- UI --------------------------------------------------------------
-ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML(js_centro))), cabecalho,
+ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML(js_centro)), tags$script(HTML(js_botoes))), cabecalho,
   navset_tab(id = "abas",
   # ---------- Apresentacao
   nav_panel("Apresentação", value = "apres",
@@ -367,7 +440,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         card_acao(17, "Centro de Resiliência, monitoramento e alerta",
           "Criar o Centro de Resiliência Municipal e aprimorar o monitoramento e alerta da Defesa Civil, incluindo estações de temperatura (17.6) e registro de eventos extremos com consequências (17.4).",
           "Usar as estações de temperatura como insumo de alerta e fornecer ao registro de eventos extremos os dados de impacto em saúde.",
-          "Situação diária do índice de calor, níveis de calor, janela configurável e série de temperatura.", "sit", "Situação atual"),
+          "Situação diária do índice de calor, níveis de calor, janela configurável e série de temperatura.", "sit", "Visão geral"),
         card_acao(18, "Plano de Contingência para ondas de calor",
           "Elaborar e publicar Plano de Contingência para ondas de calor (18.4) e atualizar anualmente o Plano de Verão e Defesa Civil (18.2). Líder: SMPD; curtíssimo prazo.",
           "Redigir o componente de saúde: gatilhos, grupos prioritários e fluxos da rede de saúde.",
@@ -381,9 +454,9 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
           "Modelo de integração clima-saúde com monitoramento contínuo de resultados, replicável para calor.",
           "Série semanal de dengue (InfoDengue) junto à temperatura mínima, para acompanhar a ameaça vizinha ao calor.", "arbo", "Arboviroses")))),
   # ---------- Situacao atual
-  nav_panel("Situação atual", value = "sit",
-    layout_sidebar(
-      sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
+  nav_panel("Visão geral", value = "sit",
+    com_filtros("sit",
+      filtros = tagList(
         h6("Janela de análise"),
         sliderInput("janela", NULL, min = 30, max = 365, value = 90, step = 10, post = " dias"),
         h6("Cortes dos níveis (índice de calor, °C)"),
@@ -407,8 +480,8 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
           nota("Dias da janela escolhida classificados pelo índice de calor máximo diário."))))),
   # ---------- Limiares
   nav_panel("Limiares e níveis", value = "lim",
-    layout_sidebar(
-      sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
+    com_filtros("lim",
+      filtros = tagList(
         h6("Exposição"),
         selectInput("lim_var", NULL, c("Índice de calor máximo" = "ic_max", "Temperatura máxima" = "tmax", "Temperatura mínima" = "tmin")),
         checkboxInput("lim_ma3", "Média móvel de 3 dias (como no SACS francês)", TRUE),
@@ -425,8 +498,8 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       card(ch("Tabela de risco relativo", c("grade","mun")), DTOutput("t_rr")))),
   # ---------- Desfechos
   nav_panel("Desfechos em saúde", value = "des",
-    layout_sidebar(
-      sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
+    com_filtros("des",
+      filtros = tagList(
         h6("Desfecho"),
         selectInput("des_var", NULL, opcoes_desfecho()),
         uiOutput("terr_des"),
@@ -447,8 +520,8 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       card(ch("Episódios de calor: observado, esperado e excesso", c("grade","mun"), "dl_ep"), DTOutput("t_ep")))),
   # ---------- Vulnerabilidade
   nav_panel("Vulnerabilidade e refúgios", value = "vul",
-    layout_sidebar(
-      sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
+    com_filtros("vul",
+      filtros = tagList(
         uiOutput("terr_vul"),
         h6("Indicador"),
         selectInput("vul_var", NULL, selected = "pop_65mais_pct", c("Índice de prioridade (0-100)" = "indice_prioridade",
@@ -463,14 +536,14 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
                   def("Moradores em vias arborizadas", "Moradores cujo trecho de via tem árvores (Censo 2022, pesquisa do entorno dos domicílios, IBGE); indicador próximo, que não substitui a cobertura arbórea"),
                   def("Cobertura de refúgio", "Parcela da população a até 10 minutos a pé de um refúgio (lição de Barcelona)"))),
       aviso(),
-      card(ch("Mapa dos bairros pelo indicador selecionado", "mun"), uiOutput("mapa_ui")),
+      card(ch("Mapa dos bairros pelo indicador selecionado", "mun", "dl_g_mapa"), uiOutput("mapa_ui")),
       card(ch("Bairros ordenados pelo indicador selecionado", "mun", "dl_g_vul"), echarts4rOutput("g_vul", height = 460),
            nota("Fonte: dados/bairros_vulnerabilidade.csv (Censo 2022 do IBGE e dados da Prefeitura de Niterói).")),
-      card(ch("Tabela por bairro", "mun"), DTOutput("t_vul")))),
+      card(ch("Tabela por bairro", "mun", "dl_t_vul"), DTOutput("t_vul")))),
   # ---------- Arboviroses (Acao 20)
   nav_panel("Arboviroses", value = "arbo",
-    layout_sidebar(
-      sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
+    com_filtros("arbo",
+      filtros = tagList(
         h6("Período"), uiOutput("arbo_anos_ui"),
         bloco_def(def("Ação do Plano", "Ação 20 · Combater e monitorar arboviroses"), def("Fonte", "InfoDengue (casos estimados por semana epidemiológica)"),
                   def("Observação", "Uso como referência de integração clima-saúde; não substitui o boletim da vigilância"))),
@@ -504,6 +577,8 @@ server <- function(input, output, session) {
   output$dl_g_des_mes <- downloadHandler(paste0("desfecho_mensal_", SLUG, ".csv"),
     function(file) write_csv(dep() |> group_by(mes = floor_date(data, "month")) |> summarise(total = sum(desfecho), .groups = "drop"), file))
   output$dl_g_vul <- downloadHandler(paste0("bairros_indicadores_", SLUG, ".csv"), function(file) write_csv(bairros_sel() |> select(-any_of("k")), file))
+  output$dl_g_mapa <- downloadHandler(paste0("mapa_bairros_", SLUG, ".csv"), function(file) write_csv(bairros_sel() |> select(-any_of("k")), file))
+  output$dl_t_vul <- downloadHandler(paste0("tabela_bairros_", SLUG, ".csv"), function(file) write_csv(bairros_sel() |> select(-any_of("k")), file))
   output$dl_g_arbo <- downloadHandler(paste0("dengue_semanal_", SLUG, ".csv"), function(file) write_csv(ARBO$a, file))
 
   # ----- Filtro de territorio (bairro) em Desfechos e Vulnerabilidade
@@ -520,6 +595,35 @@ server <- function(input, output, session) {
     NULL
   }
   bairros_sel <- reactive({ k <- sel_k("vul"); b <- DADOS$bairros; if (is.null(k)) b else b[b$k %in% k, ] })
+
+  # ----- Limpar filtros (volta aos valores padrao de cada aba)
+  observeEvent(input$sit_limpar, {
+    updateSliderInput(session, "janela", value = 90)
+    for (i in 1:4) updateNumericInput(session, paste0("c", i + 1), value = c(32, 36, 40, 44)[i])
+  })
+  observeEvent(input$lim_limpar, {
+    updateSelectInput(session, "lim_var", selected = "ic_max")
+    updateCheckboxInput(session, "lim_ma3", value = TRUE)
+    updateSelectInput(session, "lim_des", selected = unname(unlist(opcoes_desfecho()))[1])
+    updateSliderInput(session, "lim_anos", value = range(anos_all))
+  })
+  observeEvent(input$des_limpar, {
+    updateSelectInput(session, "des_var", selected = unname(unlist(opcoes_desfecho()))[1])
+    updateSelectInput(session, "bai_des", selected = "Todos")
+    updateNumericInput(session, "ep_corte", value = 36)
+    updateNumericInput(session, "ep_dias", value = 3)
+    updateSliderInput(session, "des_anos", value = range(anos_all))
+  })
+  observeEvent(input$vul_limpar, {
+    updateSelectInput(session, "vul_var", selected = "pop_65mais_pct")
+    updateSelectInput(session, "bai_vul", selected = "Todos")
+  })
+  observeEvent(input$arbo_limpar, {
+    an <- sort(unique(year(ARBO$a$data)))
+    updateSliderInput(session, "arbo_anos", value = c(max(min(an), max(an) - 3), max(an)))
+  })
+  # os filtros ficam em quadro fechado: precisam ser gerados mesmo escondidos
+  for (o in c("lim_anos_ui", "des_anos_ui", "terr_des", "terr_vul", "arbo_anos_ui")) outputOptions(output, o, suspendWhenHidden = FALSE)
 
   # ----- Navegacao a partir dos cartoes de acao
   for (id in c("vul", "sit", "lim", "des", "arbo")) local({
@@ -572,13 +676,13 @@ server <- function(input, output, session) {
       e_line(tmax, name = "Máxima", symbol = "none", lineStyle = list(color = COR$laranja), itemStyle = list(color = COR$laranja)) |>
       e_line(tmin, name = "Mínima", symbol = "none", lineStyle = list(color = COR$turquesa), itemStyle = list(color = COR$turquesa)) |>
       e_y_axis(name = "°C", scale = TRUE) |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |>
-      e_legend(left = 0, top = 0) |> ec_base()
+      e_legend(left = 0, top = 0) |> ec_base(tipos = TRUE)
   })
   output$g_dias <- renderEcharts4r({
     x <- dsit() |> count(nivel) |> mutate(nome = unname(NIVEIS[nivel]), color = unname(COR_NIVEL[nivel]))
     x |> e_charts(nome) |> e_bar(n, name = "Dias", legend = FALSE) |>
       e_add_nested("itemStyle", color) |> e_labels(position = "top") |>
-      e_y_axis(name = "Dias") |> ec_base()
+      e_y_axis(name = "Dias") |> ec_base(tipos = TRUE)
   })
 
   # ----- Limiares
@@ -601,7 +705,7 @@ server <- function(input, output, session) {
     t <- rr_tab()
     t |> e_charts(faixa) |>
       e_line(rr, name = "Risco relativo", symbolSize = 12, lineStyle = list(opacity = 0),
-             itemStyle = list(color = COR$laranja_queimado)) |>
+             itemStyle = list(color = cor_desfecho(input$lim_des))) |>
       e_error_bar(lo, hi, name = "IC 95%", itemStyle = list(color = COR$petroleo)) |>
       e_mark_line(data = list(yAxis = 1), symbol = "none", title = "RR = 1",
                   lineStyle = list(color = COR$verde, type = "dashed")) |>
@@ -643,22 +747,23 @@ server <- function(input, output, session) {
     v <- if (!nrow(e)) "—" else {
       em <- rep(FALSE, nrow(x)); for (i in seq_len(nrow(e))) em[x$data >= e$inicio[i] & x$data <= e$fim[i]] <- TRUE
       sprintf("%.2f", mean(x$desfecho[em]) / mean(x$desfecho[!em])) }
-    kpi_ec(v, "Razão: média diária em episódio / fora", COR$laranja_queimado)
+    kpi_ec(v, "Razão: média diária em episódio / fora", cor_desfecho(input$des_var))
   })
   output$g_des_nivel <- renderEcharts4r({
     x <- dep() |> group_by(nivel) |> summarise(media = round(mean(desfecho), 2), dias = n(), .groups = "drop") |>
-      mutate(nome = unname(NIVEIS[nivel]), color = unname(COR_NIVEL[nivel]))
-    x |> e_charts(nome) |> e_bar(media, name = "Média diária", legend = FALSE) |>
-      e_add_nested("itemStyle", color) |> e_labels(position = "top") |>
+      mutate(nome = unname(NIVEIS[nivel]))
+    x |> e_charts(nome) |> e_bar(media, name = "Média diária", legend = FALSE,
+                                 itemStyle = list(color = cor_desfecho(input$des_var))) |>
+      e_labels(position = "top") |>
       e_y_axis(name = "Média diária") |> ec_base()
   })
   output$g_des_mes <- renderEcharts4r({
     x <- dep() |> group_by(mes = floor_date(data, "month")) |> summarise(total = sum(desfecho), .groups = "drop")
     x$d <- format(x$mes, "%Y-%m")
     x |> e_charts(d) |> e_line(total, name = "Total mensal", symbol = "none",
-                              lineStyle = list(color = COR$laranja_queimado), itemStyle = list(color = COR$laranja_queimado)) |>
+                              lineStyle = list(color = cor_desfecho(input$des_var)), itemStyle = list(color = cor_desfecho(input$des_var))) |>
       e_y_axis(name = "Total mensal") |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |>
-      e_legend(show = FALSE) |> ec_base()
+      e_legend(show = FALSE) |> ec_base(tipos = TRUE)
   })
   tab_ep_exib <- reactive({
     e <- ep(); if (!nrow(e)) return(tibble(Aviso = "Nenhum episódio com os parâmetros escolhidos."))
