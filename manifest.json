@@ -2278,7 +2278,7 @@
   },
   "files": {
     "app.R": {
-      "checksum": "82a38cd345146687f01e2d6ade97ddd1"
+      "checksum": "f6b594006a8652293c354d6975309211"
     },
     "dados/base_calor_niteroi_diaria.csv": {
       "checksum": "93083d7ab873e118fc75cdc358308425"
@@ -2300,6 +2300,15 @@
     },
     "dados/ultima_atualizacao.txt": {
       "checksum": "d90246f88b6068fe57dffe93a7cf81fc"
+    },
+    "www/cisnit_branco.png": {
+      "checksum": "c05b6b25717fd7de0c1da755073d1cfe"
+    },
+    "www/logo_cisnit.jpg": {
+      "checksum": "510ed4eab033241cd8037684d1369972"
+    },
+    "www/prefeitura_branco.png": {
+      "checksum": "6bebb5ba35693c7cf54425a6a1df85d4"
     }
   },
   "users": null

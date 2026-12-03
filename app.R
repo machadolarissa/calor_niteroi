@@ -222,6 +222,8 @@ css <- paste0(css, ".bslib-sidebar-layout>.sidebar{background:transparent !impor
 css <- paste0(css, "
 body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
 .hdr{background:#194146;border-bottom:4px solid #df4e04;padding:14px 20px;}
+.hdr-top{justify-content:space-between;flex-wrap:wrap;}
+.hdr-top img{height:60px;width:auto;}
 .hdr h1{font-size:22px;font-weight:700;color:#fff;}
 .hdr p{margin:4px 0 0;font-size:14px;}
 .hdr-sub{background:transparent;margin:10px 0 0;padding:6px 0 0;border-top:1px solid rgba(255,255,255,.3);text-align:center;font-size:13px;}
@@ -239,11 +241,16 @@ body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
 .nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.kpi,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
 ")
 
+# Logos no cabecalho e na Apresentacao: FALSE esconde
+MOSTRAR_LOGOS <- EH_NIT && TRUE
+
 cabecalho <- div(class = "hdr",
   div(class = "hdr-top",
-    div(h1("Painel de Calor e Saúde"),
-        p("Município de ", NOME, " · Monitoramento de calor extremo, níveis de alerta e impactos na saúde"))),
-  div(class = "hdr-sub", if (EH_NIT) paste0("Município de ", NOME, " · Dados abertos · Modelo de apoio à decisão (2026) · Versão de ", VERSAO_DATA) else paste0("Modelo de painel de apoio à gestão · ", NOME, " · Dados abertos")))
+    if (MOSTRAR_LOGOS) tags$img(src = "prefeitura_branco.png", alt = "Prefeitura de Niterói"),
+    div(style = "flex:1;text-align:center;", h1("Painel de Calor e Saúde"),
+        p("Município de ", NOME, " · Monitoramento de calor extremo, níveis de alerta e impactos na saúde")),
+    if (MOSTRAR_LOGOS) tags$img(src = "cisnit_branco.png", alt = "CISNit")),
+  div(class = "hdr-sub", if (EH_NIT) paste0("Produzido pelo Centro de Inteligência em Saúde de Niterói (CISNit) · Dados abertos · Modelo de apoio à decisão (2026) · Versão de ", VERSAO_DATA) else paste0("Modelo de painel de apoio à gestão · ", NOME, " · Dados abertos")))
 
 aviso <- function() {
   txt <- "Os níveis e limiares exibidos são provisórios e devem ser calibrados com a análise local."
@@ -334,7 +341,7 @@ card_acao <- function(num, titulo, plano, saude, painel, aba_id, aba_nome) {
   card(card_header(paste0("Ação ", num, " · ", titulo)),
     card_body(
       p(strong("O que o Plano prevê: "), plano),
-      p(strong("Contribuição da saúde: "), saude),
+      p(strong("Interface do CISNit: "), saude),
       p(strong("O que este painel entrega: "), painel),
       actionLink(paste0("ir_", aba_id), paste0("Abrir: ", aba_nome), class = "btn btn-sm btn-primary", style = "width:fit-content;color:#fff;")))
 }
@@ -402,7 +409,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
   nav_panel("Apresentação", value = "apres",
     div(class = "pag-centro", style = "width:100%;max-width:900px;margin-left:auto;margin-right:auto;padding:10px 16px;",
       h2(class = "titulo-pag", paste0("Painel de Calor e Saúde de ", NOME)),
-      p(class = "sub-pag", "Modelo de painel de apoio à decisão"),
+      p(class = "sub-pag", "Modelo de painel de apoio à decisão · CISNit"),
       hr(class = "divisor"),
       aviso(),
       p("Este painel reúne séries de temperatura e umidade, níveis de calor, desfechos em saúde (óbitos e internações) e indicadores de vulnerabilidade e refúgios climáticos do município de ", NOME, ", para subsidiar a gestão da Secretaria Municipal de Saúde, da Defesa Civil e da Secretaria do Clima."),
@@ -422,13 +429,15 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
           tags$tr(tags$td("SIM (óbitos)"), tags$td(selo("mun")), tags$td("Residentes de ", NOME, " (código IBGE ", substr(MUN$cod_ibge_7[1], 1, 6), "), qualquer local de ocorrência.")),
           tags$tr(tags$td("SIH/SUS (internações)"), tags$td(selo("mun")), tags$td("Residentes de ", NOME, " internados na rede SUS; não inclui a rede privada.")),
           tags$tr(tags$td("InfoDengue"), tags$td(selo("mun")), tags$td("Casos estimados de dengue no município, por semana epidemiológica.")),
-          tags$tr(tags$td("Bairros e refúgios"), tags$td(selo("mun")), tags$td("Indicadores por bairro de ", NOME, " (arquivo próprio).")),
-          tags$tr(tags$td("Open Data BCN (refúgios)"), tags$td(selo("ref")), tags$td("Barcelona: serve só de modelo de esquema e de lição; não entra nas análises de ", NOME, "."))))
+          tags$tr(tags$td("Bairros e refúgios"), tags$td(selo("mun")), tags$td("Indicadores por bairro de ", NOME, " (arquivo próprio do CISNit).")),
+          tags$tr(tags$td("Open Data BCN (refúgios)"), tags$td(selo("ref")), tags$td("Barcelona: serve só de modelo de esquema e de lição; não entra nas análises de ", NOME, ".")))),
+      if (MOSTRAR_LOGOS) tags$img(src = "logo_cisnit.jpg", alt = "CISNit - Centro de Inteligência em Saúde de Niterói",
+                                  style = "display:block;margin:18px auto 0;width:100%;max-width:300px;height:auto;")
     )),
   # ---------- Acoes do Plano (secao 6.3 do relatorio)
   nav_panel("Ações do Plano (6.3)", value = "acoes",
     div(style = "padding:10px 16px;",
-      h2(class = "titulo-pag", "Ações do Plano com interface em saúde"),
+      h2(class = "titulo-pag", "Ações do Plano com interface direta com o CISNit"),
       p(class = "sub-pag", "Seção 6.3 do relatório técnico · Plano de Adaptação, Mitigação e Resiliência de Niterói (2026)"),
       hr(class = "divisor"),
       aviso(),
