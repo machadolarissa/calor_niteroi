@@ -417,6 +417,28 @@ css <- paste0(css, "
 .dl-ic{margin-left:8px;}
 ")
 
+# CSV com cabecalho (painel, pagina, indicador, filtros, fonte e datas); separador ";" e virgula decimal
+exporta_csv <- function(file, dados, pagina, indicador, filtros, fonte) {
+  f <- file.path(PASTA, "ultima_atualizacao.txt")
+  atualizado <- if (file.exists(f)) format(as.Date(substr(readLines(f, n = 1, warn = FALSE), 1, 10), format = "%Y-%m-%d"), "%d/%m/%Y") else VERSAO_DATA
+  cab <- c(paste0("Painel de Calor e Saúde de ", NOME),
+           paste0("Página: ", pagina),
+           paste0("Indicador: ", indicador),
+           paste0("Filtros selecionados: ", paste(filtros, collapse = " | ")),
+           paste0("Fonte: ", fonte),
+           paste0("Data da extração dos dados: ", atualizado),
+           paste0("Data da exportação: ", format(Sys.time(), "%d/%m/%Y %H:%M", tz = "America/Sao_Paulo")))
+  cab <- paste0('"', gsub('"', '""', cab), '"')
+  cab[1] <- paste0("\ufeff", cab[1])   # marca UTF-8 para os acentos abrirem corretamente
+  x <- as.data.frame(dados, check.names = FALSE)
+  x[] <- lapply(x, function(v) {
+    if (inherits(v, "Date")) format(v, "%d/%m/%Y")
+    else if (is.double(v)) sub(".", ",", as.character(round(v, 2)), fixed = TRUE)
+    else v })
+  readr::write_lines(c(cab, ""), file)
+  readr::write_delim(x, file, delim = ";", na = "", append = TRUE, col_names = TRUE)
+}
+
 # ---- UI --------------------------------------------------------------
 ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML(js_centro)), tags$script(HTML(js_botoes))), cabecalho,
   navset_tab(id = "abas",
@@ -559,20 +581,44 @@ server <- function(input, output, session) {
 
 
   # ----- Downloads dos dados de cada grafico (botao CSV no cabecalho do cartao)
-  output$dl_g_sit <- downloadHandler(paste0("situacao_atual_calor_", SLUG, ".csv"),
-    function(file) write_csv(dsit() |> mutate(nivel = unname(NIVEIS[nivel])), file))
-  output$dl_g_temp <- downloadHandler(paste0("temperatura_", SLUG, ".csv"), function(file) write_csv(dsit() |> select(data, tmax, tmin, tmed, umid_med), file))
-  output$dl_g_dias <- downloadHandler(paste0("dias_por_nivel_calor_", SLUG, ".csv"),
-    function(file) write_csv(dsit() |> count(nivel) |> mutate(nivel = unname(NIVEIS[nivel])), file))
-  output$dl_g_des_nivel <- downloadHandler(paste0("desfecho_por_nivel_calor_", SLUG, ".csv"),
-    function(file) write_csv(dep() |> group_by(nivel) |> summarise(media_diaria = mean(desfecho), dias = n(), .groups = "drop") |>
-                               mutate(nivel = unname(NIVEIS[nivel])), file))
-  output$dl_g_des_mes <- downloadHandler(paste0("desfecho_mensal_", SLUG, ".csv"),
-    function(file) write_csv(dep() |> group_by(mes = floor_date(data, "month")) |> summarise(total = sum(desfecho), .groups = "drop"), file))
-  output$dl_g_vul <- downloadHandler(paste0("bairros_indicadores_", SLUG, ".csv"), function(file) write_csv(bairros_sel() |> select(-any_of("k")), file))
-  output$dl_g_mapa <- downloadHandler(paste0("mapa_bairros_", SLUG, ".csv"), function(file) write_csv(bairros_sel() |> select(-any_of("k")), file))
-  output$dl_t_vul <- downloadHandler(paste0("tabela_bairros_", SLUG, ".csv"), function(file) write_csv(bairros_sel() |> select(-any_of("k")), file))
-  output$dl_g_arbo <- downloadHandler(paste0("dengue_semanal_", SLUG, ".csv"), function(file) write_csv(ARBO$a, file))
+  rotulo_op <- function(op, v) names(op)[match(v, op)]
+  fmt_periodo <- function(x) if (is.null(x)) "todo o período" else paste0(x[1], "–", x[2])
+  fmt_cortes <- function() paste0("Cortes dos níveis (°C): ", paste(cortes(), collapse = " / "))
+  fmt_bairro <- function(x) paste0("Bairro: ", if (is.null(x)) "Todos" else x)
+  filtros_sit <- function() c(paste0("Janela: ", input$janela, " dias"), fmt_cortes())
+  filtros_des <- function() c(paste0("Desfecho: ", rotulo_op(opcoes_desfecho(), input$des_var)), fmt_bairro(input$bai_des),
+    paste0("Episódio: a partir de ", input$ep_corte, " °C por ", input$ep_dias, " dias ou mais"),
+    paste0("Período: ", fmt_periodo(input$des_anos)), fmt_cortes())
+  filtros_lim <- function() c(paste0("Desfecho: ", rotulo_op(opcoes_desfecho(), input$lim_des)),
+    paste0("Exposição: ", c(ic_max = "Índice de calor máximo", tmax = "Temperatura máxima", tmin = "Temperatura mínima")[[input$lim_var]]),
+    paste0("Média móvel de 3 dias: ", if (isTRUE(input$lim_ma3)) "sim" else "não"),
+    paste0("Período: ", fmt_periodo(input$lim_anos)))
+  filtros_vul <- function() c(paste0("Indicador: ", rotulo_vul(input$vul_var)), fmt_bairro(input$bai_vul))
+  baixa <- function(nome, pagina, indicador, filtros, fonte, dados)
+    downloadHandler(paste0(nome, "_", SLUG, ".csv"), function(file) exporta_csv(file, dados(), pagina, indicador(), filtros(), fonte))
+  fixo <- function(x) function() x
+  F_CLIMA <- "Open-Meteo (ponto de grade, modelo)"
+  F_SAUDE <- "SIM e SIH/SUS (residentes) e Open-Meteo"
+  F_BAIRRO <- "Censo 2022 (IBGE) e Prefeitura de Niterói"
+
+  output$dl_g_sit <- baixa("situacao_atual_calor", "Visão geral", fixo("Índice de calor máximo diário e níveis"), filtros_sit, F_CLIMA,
+    function() dsit() |> mutate(nivel = unname(NIVEIS[nivel])))
+  output$dl_g_temp <- baixa("temperatura", "Visão geral", fixo("Temperatura máxima e mínima"), filtros_sit, F_CLIMA,
+    function() dsit() |> select(data, tmax, tmin, tmed, umid_med))
+  output$dl_g_dias <- baixa("dias_por_nivel_calor", "Visão geral", fixo("Dias por nível de calor na janela"), filtros_sit, F_CLIMA,
+    function() dsit() |> count(nivel) |> mutate(nivel = unname(NIVEIS[nivel])))
+  output$dl_g_des_nivel <- baixa("desfecho_por_nivel_calor", "Desfechos em saúde", fixo("Média diária do desfecho por nível de calor"), filtros_des, F_SAUDE,
+    function() dep() |> group_by(nivel) |> summarise(media_diaria = mean(desfecho), dias = n(), .groups = "drop") |>
+      mutate(nivel = unname(NIVEIS[nivel])))
+  output$dl_g_des_mes <- baixa("desfecho_mensal", "Desfechos em saúde", fixo("Desfecho mensal"), filtros_des, F_SAUDE,
+    function() dep() |> group_by(mes = floor_date(data, "month")) |> summarise(total = sum(desfecho), .groups = "drop"))
+  dados_vul <- function() bairros_sel() |> select(-any_of("k"))
+  output$dl_g_vul <- baixa("bairros_indicadores", "Mapa", fixo("Bairros ordenados pelo indicador"), filtros_vul, F_BAIRRO, dados_vul)
+  output$dl_g_mapa <- baixa("mapa_bairros", "Mapa", fixo("Mapa dos bairros pelo indicador"), filtros_vul, F_BAIRRO, dados_vul)
+  output$dl_t_vul <- baixa("tabela_bairros", "Mapa", fixo("Tabela por bairro"), filtros_vul, F_BAIRRO, dados_vul)
+  output$dl_g_arbo <- baixa("dengue_semanal", "Arboviroses", fixo("Casos semanais de dengue e temperatura mínima"),
+    function() paste0("Período: ", fmt_periodo(input$arbo_anos)), "InfoDengue e Open-Meteo",
+    function() { p <- input$arbo_anos; x <- ARBO$a; if (is.null(p)) x else x |> filter(year(data) >= p[1], year(data) <= p[2]) })
 
   # ----- Filtro de territorio (bairro) em Desfechos e Vulnerabilidade
   terr_ui <- function(suf) {
@@ -740,7 +786,7 @@ server <- function(input, output, session) {
   output$t_rr <- renderDT(datatable(rr_tab() |> mutate(across(c(rr, lo, hi), ~ round(.x, 2))) |>
     rename(Faixa = faixa, RR = rr, `IC95% inf.` = lo, `IC95% sup.` = hi, Dias = dias),
     rownames = FALSE, options = list(dom = "t", language = list(url = "//cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json"))))
-  output$dl_rr <- downloadHandler(paste0("risco_relativo_calor_", SLUG, ".csv"), function(file) write_csv(rr_tab(), file))
+  output$dl_rr <- baixa("risco_relativo_calor", "Limiares e níveis", fixo("Risco relativo por faixa de exposição"), filtros_lim, F_SAUDE, function() rr_tab())
 
   # ----- Desfechos
   dep <- reactive({
@@ -796,7 +842,7 @@ server <- function(input, output, session) {
                    Observado = observado, Esperado = esperado,
                    Excesso = excesso) })
   output$t_ep <- renderDT(datatable(tab_ep_exib(), rownames = FALSE, options = list(pageLength = 8, dom = "tp")))
-  output$dl_ep <- downloadHandler(paste0("episodios_calor_", SLUG, ".csv"), function(file) write_csv(tab_ep_exib(), file))
+  output$dl_ep <- baixa("episodios_calor", "Desfechos em saúde", fixo("Episódios de calor: observado, esperado e excesso"), filtros_des, F_SAUDE, function() tab_ep_exib())
 
   # ----- Vulnerabilidade
   output$g_vul <- renderEcharts4r({
