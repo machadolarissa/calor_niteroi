@@ -44,7 +44,6 @@ indice_calor <- function(t_c, ur) {
   (hi - 32) * 5/9
 }
 classificar <- function(ic, cortes) findInterval(ic, sort(cortes)) + 1L
-suprimir <- function(x, minimo = 5) ifelse(x < minimo, paste0("<", minimo), as.character(x))  # LGPD
 
 episodios <- function(d, corte, min_dias = 3) {
   if (nrow(d) == 0) return(tibble())
@@ -417,7 +416,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       p("Ele responde a quatro perguntas de gestão: (1) qual é a situação de calor hoje e nos últimos dias; (2) a partir de que nível de calor o risco à saúde aumenta em ", NOME, "; (3) quanto os episódios de calor já custaram em óbitos e internações; (4) onde priorizar refúgios climáticos, arborização e ações junto à população vulnerável."),
       if (EH_NIT) p("A estrutura segue as ações do Plano de Adaptação, Mitigação e Resiliência de Niterói (2026) ligadas a calor e saúde, tratadas na seção 6.3 do relatório técnico: refúgios climáticos (Ação 11), monitoramento de temperatura (Ação 17), Plano de Contingência para ondas de calor (Ação 18), arboviroses (Ação 20) e Plano de Clima e Saúde (Ação 21)."),
       p("Cada gráfico traz um selo com a abrangência do dado: município de ", NOME, ", ponto de grade em ", NOME, " (modelo), Brasil ou referência externa."),
-      p("Os dados são agregados. Não há acesso a registros individuais, e contagens com menos de 5 casos são ocultadas (LGPD)."),
+      p("Os dados são agregados. Não há acesso a registros individuais."),
       h5("Ferramentas e referências", style = "margin-top:18px;"),
       p("O painel dialoga com o ", tags$a(href = "https://climasus.github.io/", target = "_blank", rel = "noopener", "climaSUS"),
         ", plataforma aberta que reúne clima, ambiente e saúde pública para o SUS (pacote climasus4r em R, banco climasusDB e sistemas de alerta). O painel usa as mesmas fontes públicas de saúde e clima (DATASUS e INMET). A adoção do climasus4r para importação de dados, ondas de calor e modelos de defasagem distribuída está prevista para uma próxima versão."),
@@ -489,8 +488,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         numericInput("ep_corte", "Índice de calor mínimo (°C)", 36, step = 0.5),
         numericInput("ep_dias", "Duração mínima (dias)", 3, min = 1, step = 1),
         uiOutput("des_anos_ui"),
-        bloco_def(def("Ação do Plano", "Ação 21 · Plano de Clima e Saúde"), def("Esperado", "Média diária do mesmo mês nos dias fora de episódio × duração"),
-                  def("Privacidade", "Contagens < 5 ocultadas"))),
+        bloco_def(def("Ação do Plano", "Ação 21 · Plano de Clima e Saúde"), def("Esperado", "Média diária do mesmo mês nos dias fora de episódio × duração"))),
       aviso(),
       layout_columns(col_widths = c(4, 4, 4),
         kpi("k_ep"), kpi("k_epd"), kpi("k_razao")),
@@ -747,8 +745,8 @@ server <- function(input, output, session) {
     e <- ep(); if (!nrow(e)) return(tibble(Aviso = "Nenhum episódio com os parâmetros escolhidos."))
     e |> transmute(Início = format(inicio, "%d/%m/%Y"), Fim = format(fim, "%d/%m/%Y"), Dias = dias,
                    `IC máx. (°C)` = ic_max, `Tmax (°C)` = tmax,
-                   Observado = suprimir(observado), Esperado = ifelse(observado < 5, "—", as.character(esperado)),
-                   Excesso = ifelse(observado < 5, "—", as.character(excesso))) })
+                   Observado = observado, Esperado = esperado,
+                   Excesso = excesso) })
   output$t_ep <- renderDT(datatable(tab_ep_exib(), rownames = FALSE, options = list(pageLength = 8, dom = "tp")))
   output$dl_ep <- downloadHandler(paste0("episodios_calor_", SLUG, ".csv"), function(file) write_csv(tab_ep_exib(), file))
 
