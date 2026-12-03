@@ -237,7 +237,7 @@ body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
 .aviso-sim{background:#fff4e5;border-color:#f7a941;}
 .titulo-pag{color:#194146;}
 .divisor{width:60px;background:#df4e04;}
-.btn-filtro-pri,.btn-borracha,.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
+.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.meta-box,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
 ")
 
 # Logos no cabecalho e na Apresentacao: FALSE esconde
@@ -397,16 +397,16 @@ js_botoes <- "
 function abrirFiltros(id){ $('#' + id).slideToggle(200, function(){ $(this).trigger($(this).is(':visible') ? 'shown' : 'hidden'); $(window).trigger('resize'); }); }
 "
 css <- paste0(css, "
-.quadro-ind{background:#e3f3f1;border:1px solid #b9deda;padding:18px 18px 12px;font-size:.85rem;margin-bottom:22px;}
+.quadro-ind{border-radius:10px;background:#e3f3f1;border:1px solid #b9deda;padding:18px 18px 12px;font-size:.85rem;margin-bottom:22px;}
 .quadro-ind h6{font-weight:700;}
 .quadro-ind hr{border-top:1px solid #12b2aa;opacity:.5;}
 .quadro-ind .def-bloco{border:0;margin:0;padding:0;background:transparent;}
 .quadro-ind .shiny-input-container{width:100%;}
 .filtros-wrap{position:relative;}
 .filtros-botoes{display:flex;gap:8px;flex-wrap:wrap;}
-.btn-filtro-pri{background:#12807a;border:1px solid #12807a;color:#fff;}
+.btn-filtro-pri{border-radius:6px;background:#12807a;border:1px solid #12807a;color:#fff;}
 .btn-filtro-pri:hover,.btn-filtro-pri:focus{background:#194146;color:#fff;}
-.btn-borracha{background:#fff;border:1px solid #ccc;color:#333;}
+.btn-borracha{border-radius:6px;background:#fff;border:1px solid #ccc;color:#333;}
 .btn-borracha:hover,.btn-borracha:focus{background:#e6e6e6;color:#333;}
 .filtros-resumo{font-size:13px;color:#5b6b6d;margin:8px 0 16px;line-height:1.35;}
 .filtros-quadro{position:absolute;top:100%;left:0;z-index:1000;margin-top:8px;width:calc(100vw - 80px);max-width:760px;background:#fff;border:1px solid #d3e3e0;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:14px 16px 10px;}
