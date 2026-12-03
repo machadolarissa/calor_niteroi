@@ -288,7 +288,7 @@ ec_base <- function(p, trigger = "axis", tipos = FALSE) {
   if (tipos) p <- p |> e_toolbox_feature(feature = "magicType", type = list("line", "bar"), title = list(line = "Linhas", bar = "Barras"))
   p <- p |> e_toolbox_feature(feature = "restore", title = "Restaurar") |>
     e_toolbox_feature(feature = "saveAsImage", title = "Salvar PNG", pixelRatio = 2) |>
-    e_grid(top = 70, containLabel = TRUE) |>
+    e_grid(top = 70, left = 20, right = 30, containLabel = TRUE) |>
     e_tooltip(trigger = trigger) |>
     e_color(c(COR$laranja, COR$petroleo, COR$ambar, COR$turquesa, COR$verde))
   # animacao de entrada (elementos aparecem em sequencia) e de atualizacao
@@ -372,13 +372,24 @@ kpi_ec <- function(valor, rotulo, cor) {
 # Botoes "Filtros" e "Limpar filtros" (borracha); os filtros abrem em um quadro acima dos graficos
 com_filtros <- function(id, ..., filtros, titulo) {
   quadro <- paste0(id, "_filtros")
+  # notas metodologicas ficam visiveis no painel da esquerda; os controles abrem no quadro "Filtros"
+  eh_nota <- vapply(filtros, function(x) inherits(x, "shiny.tag") && identical(x$attribs$class, "def-bloco"), logical(1))
+  alternar <- sprintf("abrirFiltros('%s')", quadro)
   div(style = "padding:0 16px;",
     div(style = "text-align:center;", h2(class = "titulo-pag", titulo), hr(class = "divisor", style = "margin-left:auto;margin-right:auto;")),
-    div(class = "filtros-botoes",
-      tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = sprintf("abrirFiltros('%s')", quadro), icon("filter"), " Filtros"),
-      actionButton(paste0(id, "_limpar"), "Limpar filtros", icon = icon("eraser"), class = "btn-sm btn-filtro")),
-    div(id = quadro, class = "filtros-quadro sidebar-box", style = "display:none;", filtros),
-    ...)
+    div(class = "row g-3",
+      div(class = "col-md-3",
+        div(class = "painel-esq",
+          div(class = "filtros-wrap",
+            div(class = "filtros-botoes",
+              tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = alternar, icon("filter"), " Filtros"),
+              actionButton(paste0(id, "_limpar"), "Limpar filtros", icon = icon("eraser"), class = "btn-sm btn-filtro")),
+            div(id = quadro, class = "filtros-quadro", style = "display:none;",
+              div(class = "filtros-grade", filtros[!eh_nota]),
+              div(class = "filtros-rodape",
+                tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = alternar, "Fechar")))),
+          filtros[eh_nota])),
+      div(class = "col-md-9", style = "min-width:0;", ...)))
 }
 js_botoes <- "
 function abrirFiltros(id){ $('#' + id).slideToggle(200, function(){ $(this).trigger($(this).is(':visible') ? 'shown' : 'hidden'); $(window).trigger('resize'); }); }
@@ -392,13 +403,16 @@ function baixarPNG(id){
 }
 "
 css <- paste0(css, "
-.filtros-botoes{display:flex;gap:8px;margin-bottom:12px;}
+.painel-esq{background:#f3f7f6;border:1px solid #d3e3e0;padding:14px;font-size:.85rem;}
+.filtros-wrap{position:relative;margin-bottom:12px;}
+.filtros-botoes{display:flex;gap:8px;flex-wrap:wrap;}
 .btn-filtro{background:#fff;border:1px solid #12b2aa;color:#194146;}
 .btn-filtro:hover,.btn-filtro:focus{background:#12b2aa;border-color:#12b2aa;color:#fff;}
-.filtros-quadro{background:#f3f7f6 !important;border:1px solid #d3e3e0;padding:14px;margin-bottom:14px;columns:3 260px;column-gap:24px;}
-.filtros-quadro h6{break-after:avoid;}
-.filtros-quadro .shiny-input-container{break-inside:avoid;width:100%;}
-.filtros-quadro .def-bloco{break-inside:avoid;}
+.filtros-quadro{position:absolute;top:100%;left:0;z-index:1000;margin-top:8px;width:calc(100vw - 80px);max-width:760px;background:#fff;border:1px solid #d3e3e0;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:14px 16px 10px;}
+.filtros-grade{columns:2 240px;column-gap:24px;}
+.filtros-grade h6{break-after:avoid;font-weight:700;color:#194146;}
+.filtros-grade .shiny-input-container{break-inside:avoid;width:100%;}
+.filtros-rodape{display:flex;justify-content:flex-end;border-top:1px solid #d3e3e0;padding-top:10px;}
 .dl-ic{margin-left:8px;}
 ")
 
@@ -624,16 +638,17 @@ server <- function(input, output, session) {
   output$g_sit <- renderEcharts4r({
     x <- dsit(); cs <- cortes()
     x$d <- format(x$data, "%Y-%m-%d"); x$color <- unname(COR_NIVEL[x$nivel])
-    linhas <- lapply(seq_along(cs), function(i) list(yAxis = cs[i], name = NIVEIS[i + 1],
-      lineStyle = list(color = unname(COR_NIVEL[i + 1]), type = "dotted", width = 1.5), label = list(formatter = NIVEIS[i + 1])))
-    x |> e_charts(d) |>
+    linhas <- lapply(seq_along(cs), function(i) list(yAxis = cs[i], name = unname(NIVEIS[i + 1]),
+      lineStyle = list(color = unname(COR_NIVEL[i + 1]), type = "dotted", width = 1.5), label = list(formatter = unname(NIVEIS[i + 1]))))
+    g <- x |> e_charts(d) |>
       e_line(ic_max, name = "Índice de calor máx. (°C)", symbolSize = 7,
              lineStyle = list(color = COR$petroleo, width = 1.5)) |>
       e_add_nested("itemStyle", color) |>
-      e_mark_line(data = linhas, symbol = "none") |>
       e_y_axis(name = "Índice de calor máx. (°C)", nameLocation = "middle", nameGap = 38, scale = TRUE) |>
       e_x_axis(axisLabel = list(hideOverlap = TRUE)) |>
       e_legend(show = FALSE) |> ec_base()
+    g$x$opts$series[[1]]$markLine <- list(symbol = "none", data = linhas)
+    g
   })
   output$g_temp <- renderEcharts4r({
     x <- dsit(); x$d <- format(x$data, "%Y-%m-%d")
