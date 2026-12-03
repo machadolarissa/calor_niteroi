@@ -107,6 +107,16 @@ carregar <- function() {
     set.seed(8); d <- d |> mutate(internacoes = rpois(n(), 22 * (1 + 0.02 * pmax(ic_max - 30, 0))))
     partes <- c(partes, "internações")
   }
+  # Desfechos por grupo de CID-10 (opcional; gerados por coletar_dados_calor.R)
+  for (pref in c("sim_obitos_cid_diarios_", "sih_internacoes_cid_diarias_")) {
+    fc <- file.path(PASTA, paste0(pref, SLUG, ".csv"))
+    if (file.exists(fc)) {
+      px <- if (grepl("^sim", pref)) "obitos_" else "internacoes_"
+      w <- read_csv(fc, show_col_types = FALSE) |> mutate(data = as.Date(data), grupo = paste0(px, grupo)) |>
+        tidyr::pivot_wider(names_from = grupo, values_from = n, values_fill = 0L)
+      d <- d |> left_join(w, by = "data") |> mutate(across(starts_with(px), ~ coalesce(as.integer(.x), 0L)))
+    }
+  }
   f4 <- file.path(PASTA, "bairros_vulnerabilidade.csv")
   if (file.exists(f4)) {
     bairros <- read_csv(f4, show_col_types = FALSE)
@@ -129,6 +139,20 @@ carregar <- function() {
   list(d = d, bairros = bairros, simulado = length(partes) > 0, partes = partes)
 }
 DADOS <- carregar()
+
+# Opcoes de desfecho: totais + grupos de CID-10 presentes na base (proposta tecnica; validar com a CODAV)
+ROTULOS_CID <- c(calor_direto = "calor direto (X30, T67)", circulatorio = "circulatório (I00–I99)",
+  respiratorio = "respiratório (J00–J99)", renal_desidratacao = "renal e desidratação (N17–N19, E86–E87)",
+  geniturinario = "geniturinário (N00–N39)", gastroenterite = "gastroenterites (A00–A09)")
+opcoes_desfecho <- function() {
+  op <- c("Óbitos (todas as causas)" = "obitos", "Internações (todas as causas)" = "internacoes")
+  for (pref in c("obitos", "internacoes")) for (g in names(ROTULOS_CID)) {
+    col <- paste0(pref, "_", g)
+    if (col %in% names(DADOS$d))
+      op[paste0(if (pref == "obitos") "Óbitos: " else "Internações: ", ROTULOS_CID[[g]])] <- col
+  }
+  op
+}
 
 # Indicadores das fichas de acao do Plano (valores a preencher pela equipe; nao simulados)
 
@@ -381,7 +405,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         selectInput("lim_var", NULL, c("Índice de calor máximo" = "ic_max", "Temperatura máxima" = "tmax", "Temperatura mínima" = "tmin")),
         checkboxInput("lim_ma3", "Média móvel de 3 dias (como no SACS francês)", TRUE),
         h6("Desfecho"),
-        selectInput("lim_des", NULL, c("Óbitos" = "obitos", "Internações" = "internacoes")),
+        selectInput("lim_des", NULL, opcoes_desfecho()),
         h6("Período"),
         uiOutput("lim_anos_ui"),
         bloco_def(def("Ação do Plano", "Ação 18 · Plano de Contingência de calor"), def("Método", "Regressão quasi-Poisson por faixas da exposição, com ajuste por mês e ano"),
@@ -396,7 +420,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
     layout_sidebar(
       sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
         h6("Desfecho"),
-        selectInput("des_var", NULL, c("Óbitos" = "obitos", "Internações" = "internacoes")),
+        selectInput("des_var", NULL, opcoes_desfecho()),
         uiOutput("terr_des"),
         h6("Episódio de calor"),
         numericInput("ep_corte", "Índice de calor mínimo (°C)", 36, step = 0.5),

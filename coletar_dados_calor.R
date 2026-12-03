@@ -205,6 +205,19 @@ coletar_datasus <- function(ano_ini = ANO_INICIO, ano_fim = ANO_FIM - 1) {
   write_csv(sih_dia, file.path(PASTA_SAIDA, paste0("sih_internacoes_diarias_", SLUG, ".csv")))
   saveRDS(sih, file.path(PASTA_SAIDA, paste0("sih_", SLUG, ".rds")))
   log_msg("SIH: ", nrow(sih), " internacoes de residentes de ", MUNICIPIO, "")
+  # Grupos de CID-10 ligados ao calor (proposta tecnica; validar com CODAV/Observatorio). Ver cid_calor.R
+  grupos_cid <- list(
+    calor_direto = c("X30", "T67"), circulatorio = sprintf("I%02d", 0:99), respiratorio = sprintf("J%02d", 0:99),
+    renal_desidratacao = c("N17", "N18", "N19", "E86", "E87"), geniturinario = sprintf("N%02d", 0:39),
+    gastroenterite = sprintf("A%02d", 0:9))
+  por_grupo <- function(df, col, nome) {
+    bind_rows(lapply(names(grupos_cid), function(g)
+      df |> filter(!is.na(data), substr(toupper(.data[[col]]), 1, 3) %in% grupos_cid[[g]]) |>
+        count(data, name = "n") |> mutate(grupo = g))) |> select(data, grupo, n)
+  }
+  write_csv(por_grupo(sim, "CAUSABAS", "obitos"), file.path(PASTA_SAIDA, paste0("sim_obitos_cid_diarios_", SLUG, ".csv")))
+  write_csv(por_grupo(sih, "DIAG_PRINC", "internacoes"), file.path(PASTA_SAIDA, paste0("sih_internacoes_cid_diarias_", SLUG, ".csv")))
+  log_msg("Desfechos por grupo de CID-10 gravados (SIM e SIH)")
   invisible(list(sim = sim, sih = sih))
 }
 
