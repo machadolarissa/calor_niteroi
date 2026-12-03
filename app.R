@@ -659,7 +659,13 @@ server <- function(input, output, session) {
       p <- p |> e_line(tempmin, name = "Temp. mínima (°C)", y_index = 1, symbol = "none",
                        lineStyle = list(color = COR$petroleo, width = 2), itemStyle = list(color = COR$petroleo)) |>
         e_y_axis(index = 1, name = "°C", splitLine = list(show = FALSE))
-    p |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |> e_datazoom(type = "slider") |>
+    p |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |> e_datazoom(type = "slider", left = 90, right = 90, backgroundColor = "#f3faf9", borderColor = "#b9deda",
+               fillerColor = "rgba(18,178,170,0.15)",
+               dataBackground = list(lineStyle = list(color = "#7fcdc7"), areaStyle = list(color = "#cdebe8", opacity = 1)),
+               selectedDataBackground = list(lineStyle = list(color = "#12b2aa"), areaStyle = list(color = "#a8dcd8", opacity = 1)),
+               handleStyle = list(color = "#ffffff", borderColor = "#12b2aa"),
+               moveHandleStyle = list(color = "#9ed8d4"),
+               emphasis = list(handleStyle = list(borderColor = "#194146"), moveHandleStyle = list(color = "#12b2aa"))) |>
       e_legend(left = 0, top = 0) |> ec_base(esq = 55, dir = 55)
   })
 
