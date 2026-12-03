@@ -631,9 +631,6 @@ server <- function(input, output, session) {
     an <- sort(unique(year(ARBO$a$data)))
     updateSliderInput(session, "arbo_anos", value = c(max(min(an), max(an) - 3), max(an)))
   })
-  # os filtros ficam em quadro fechado: precisam ser gerados mesmo escondidos
-  for (o in c("lim_anos_ui", "des_anos_ui", "terr_des", "terr_vul", "arbo_anos_ui")) outputOptions(output, o, suspendWhenHidden = FALSE)
-
   # ----- Navegacao a partir dos cartoes de acao
   for (id in c("vul", "sit", "lim", "des", "arbo")) local({
     i <- id; observeEvent(input[[paste0("ir_", i)]], updateNavsetTab(session, "abas", selected = i)) })
@@ -817,6 +814,9 @@ server <- function(input, output, session) {
            Refúgios = n_refugios, `Cob. refúgio 10 min (%)` = cobertura_refugio_10min_pct, `Índice de prioridade` = indice_prioridade,
            `Mulheres (%)` = pop_feminina_pct, `Gestantes (n)` = gestantes_n, `Vias arborizadas (%)` = moradores_arborizacao_pct),
     rownames = FALSE, options = list(pageLength = 15, dom = "tp")))
+
+  # os filtros ficam em quadro fechado: precisam ser gerados mesmo escondidos
+  for (o in c("lim_anos_ui", "des_anos_ui", "terr_des", "terr_vul", "arbo_anos_ui")) outputOptions(output, o, suspendWhenHidden = FALSE)
 }
 
 shinyApp(ui, server)
