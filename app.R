@@ -368,13 +368,12 @@ kpi_ec <- function(valor, rotulo, cor) {
 }
 
 # Botoes "Filtros" e "Limpar filtros" (borracha); os filtros abrem em um quadro acima dos graficos
-com_filtros <- function(id, ..., filtros, titulo) {
+com_filtros <- function(id, ..., filtros) {
   quadro <- paste0(id, "_filtros")
   # notas metodologicas ficam visiveis no painel da esquerda; os controles abrem no quadro "Filtros"
   eh_nota <- vapply(filtros, function(x) inherits(x, "shiny.tag") && identical(x$attribs$class, "def-bloco"), logical(1))
   alternar <- sprintf("abrirFiltros('%s')", quadro)
-  div(style = "padding:0 16px;",
-    div(style = "text-align:center;", h2(class = "titulo-pag", titulo), hr(class = "divisor", style = "margin-left:auto;margin-right:auto;")),
+  div(style = "padding:16px 16px 0;",
     div(class = "row g-3",
       div(class = "col-md-3",
         div(class = "painel-esq",
@@ -429,7 +428,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
     )),
   # ---------- Situacao atual
   nav_panel("Visão geral", value = "sit",
-    com_filtros("sit", titulo = "Visão geral do calor",
+    com_filtros("sit",
       filtros = tagList(
         h6("Janela de análise"),
         sliderInput("janela", NULL, min = 30, max = 365, value = 90, step = 10, post = " dias"),
@@ -454,7 +453,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
           nota("Dias da janela escolhida classificados pelo índice de calor máximo diário."))))),
   # ---------- Limiares
   nav_panel("Limiares e níveis", value = "lim",
-    com_filtros("lim", titulo = "Limiares e níveis de calor",
+    com_filtros("lim",
       filtros = tagList(
         h6("Exposição"),
         selectInput("lim_var", NULL, c("Índice de calor máximo" = "ic_max", "Temperatura máxima" = "tmax", "Temperatura mínima" = "tmin")),
@@ -472,7 +471,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       card(ch("Tabela de risco relativo", c("grade","mun")), DTOutput("t_rr")))),
   # ---------- Desfechos
   nav_panel("Desfechos em saúde", value = "des",
-    com_filtros("des", titulo = "Calor e desfechos em saúde",
+    com_filtros("des",
       filtros = tagList(
         h6("Desfecho"),
         selectInput("des_var", NULL, opcoes_desfecho()),
@@ -493,7 +492,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       card(ch("Episódios de calor: observado, esperado e excesso", c("grade","mun"), "dl_ep"), DTOutput("t_ep")))),
   # ---------- Arboviroses (Acao 20)
   nav_panel("Arboviroses", value = "arbo",
-    com_filtros("arbo", titulo = "Arboviroses e clima",
+    com_filtros("arbo",
       filtros = tagList(
         h6("Período"), uiOutput("arbo_anos_ui"),
         bloco_def(def("Ação do Plano", "Ação 20 · Combater e monitorar arboviroses"), def("Fonte", "InfoDengue (casos estimados por semana epidemiológica)"),
@@ -503,7 +502,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         nota("Casos estimados de dengue por semana epidemiológica (InfoDengue) e temperatura mínima (Open-Meteo).")))),
   # ---------- Vulnerabilidade
   nav_panel("Mapa", value = "vul",
-    com_filtros("vul", titulo = "Mapa de vulnerabilidade e refúgios",
+    com_filtros("vul",
       filtros = tagList(
         uiOutput("terr_vul"),
         h6("Indicador"),
