@@ -371,9 +371,10 @@ kpi_ec <- function(valor, rotulo, cor) {
 }
 
 # Botoes "Filtros" e "Limpar filtros" (borracha); os filtros abrem em um quadro acima dos graficos
-com_filtros <- function(id, ..., filtros) {
+com_filtros <- function(id, ..., filtros, titulo) {
   quadro <- paste0(id, "_filtros")
   div(style = "padding:0 16px;",
+    div(style = "text-align:center;", h2(class = "titulo-pag", titulo), hr(class = "divisor", style = "margin-left:auto;margin-right:auto;")),
     div(class = "filtros-botoes",
       tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = sprintf("abrirFiltros('%s')", quadro), icon("filter"), " Filtros"),
       actionButton(paste0(id, "_limpar"), "Limpar filtros", icon = icon("eraser"), class = "btn-sm btn-filtro")),
@@ -436,7 +437,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
     )),
   # ---------- Situacao atual
   nav_panel("Visão geral", value = "sit",
-    com_filtros("sit",
+    com_filtros("sit", titulo = "Visão geral do calor",
       filtros = tagList(
         h6("Janela de análise"),
         sliderInput("janela", NULL, min = 30, max = 365, value = 90, step = 10, post = " dias"),
@@ -461,7 +462,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
           nota("Dias da janela escolhida classificados pelo índice de calor máximo diário."))))),
   # ---------- Limiares
   nav_panel("Limiares e níveis", value = "lim",
-    com_filtros("lim",
+    com_filtros("lim", titulo = "Limiares e níveis de calor",
       filtros = tagList(
         h6("Exposição"),
         selectInput("lim_var", NULL, c("Índice de calor máximo" = "ic_max", "Temperatura máxima" = "tmax", "Temperatura mínima" = "tmin")),
@@ -479,7 +480,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       card(ch("Tabela de risco relativo", c("grade","mun")), DTOutput("t_rr")))),
   # ---------- Desfechos
   nav_panel("Desfechos em saúde", value = "des",
-    com_filtros("des",
+    com_filtros("des", titulo = "Calor e desfechos em saúde",
       filtros = tagList(
         h6("Desfecho"),
         selectInput("des_var", NULL, opcoes_desfecho()),
@@ -499,9 +500,19 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         card(ch("Desfecho mensal e episódios", "mun", "dl_g_des_mes"), echarts4rOutput("g_des_mes", height = 300),
           nota("Total mensal do desfecho selecionado, residentes de ", NOME, " (SIM e SIH)."))),
       card(ch("Episódios de calor: observado, esperado e excesso", c("grade","mun"), "dl_ep"), DTOutput("t_ep")))),
+  # ---------- Arboviroses (Acao 20)
+  nav_panel("Arboviroses", value = "arbo",
+    com_filtros("arbo", titulo = "Arboviroses e clima",
+      filtros = tagList(
+        h6("Período"), uiOutput("arbo_anos_ui"),
+        bloco_def(def("Ação do Plano", "Ação 20 · Combater e monitorar arboviroses"), def("Fonte", "InfoDengue (casos estimados por semana epidemiológica)"),
+                  def("Observação", "Uso como referência de integração clima-saúde; não substitui o boletim da vigilância"))),
+      if (ARBO$simulado) div(class = "aviso-sim", strong("Dados simulados para demonstração. "), "Gere dados/infodengue_dengue_niteroi.csv com coletar_dados_calor.R."),
+      card(ch("Casos semanais de dengue e temperatura mínima", c("mun","grade"), "dl_g_arbo"), echarts4rOutput("g_arbo", height = 380),
+        nota("Casos estimados de dengue por semana epidemiológica (InfoDengue) e temperatura mínima (Open-Meteo).")))),
   # ---------- Vulnerabilidade
-  nav_panel("Vulnerabilidade e refúgios", value = "vul",
-    com_filtros("vul",
+  nav_panel("Mapa", value = "vul",
+    com_filtros("vul", titulo = "Mapa de vulnerabilidade e refúgios",
       filtros = tagList(
         uiOutput("terr_vul"),
         h6("Indicador"),
@@ -520,17 +531,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       card(ch("Mapa dos bairros pelo indicador selecionado", "mun", "dl_g_mapa"), uiOutput("mapa_ui")),
       card(ch("Bairros ordenados pelo indicador selecionado", "mun", "dl_g_vul"), echarts4rOutput("g_vul", height = 460),
            nota("Fonte: dados/bairros_vulnerabilidade.csv (Censo 2022 do IBGE e dados da Prefeitura de Niterói).")),
-      card(ch("Tabela por bairro", "mun", "dl_t_vul"), DTOutput("t_vul")))),
-  # ---------- Arboviroses (Acao 20)
-  nav_panel("Arboviroses", value = "arbo",
-    com_filtros("arbo",
-      filtros = tagList(
-        h6("Período"), uiOutput("arbo_anos_ui"),
-        bloco_def(def("Ação do Plano", "Ação 20 · Combater e monitorar arboviroses"), def("Fonte", "InfoDengue (casos estimados por semana epidemiológica)"),
-                  def("Observação", "Uso como referência de integração clima-saúde; não substitui o boletim da vigilância"))),
-      if (ARBO$simulado) div(class = "aviso-sim", strong("Dados simulados para demonstração. "), "Gere dados/infodengue_dengue_niteroi.csv com coletar_dados_calor.R."),
-      card(ch("Casos semanais de dengue e temperatura mínima", c("mun","grade"), "dl_g_arbo"), echarts4rOutput("g_arbo", height = 380),
-        nota("Casos estimados de dengue por semana epidemiológica (InfoDengue) e temperatura mínima (Open-Meteo)."))))
+      card(ch("Tabela por bairro", "mun", "dl_t_vul"), DTOutput("t_vul"))))
   ))
 
 # ---- Server ----------------------------------------------------------
