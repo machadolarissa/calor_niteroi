@@ -286,7 +286,7 @@ ec_base <- function(p, trigger = "axis", tipos = FALSE) {
   p <- p |> e_text_style(fontFamily = "Segoe UI", color = COR$petroleo) |>
     e_toolbox_feature(feature = "dataView", title = "Ver dados", readOnly = TRUE, lang = c("Dados", "Fechar", "Atualizar"))
   if (tipos) p <- p |> e_toolbox_feature(feature = "magicType", type = list("line", "bar"), title = list(line = "Linhas", bar = "Barras"))
-  p <- p |> e_toolbox_feature(feature = "restore", title = "Restaurar") |>
+  p <- p |>
     e_toolbox_feature(feature = "saveAsImage", title = "Salvar PNG", pixelRatio = 2) |>
     e_grid(top = 70, left = 20, right = 30, containLabel = TRUE) |>
     e_tooltip(trigger = trigger) |>
