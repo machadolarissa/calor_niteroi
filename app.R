@@ -258,7 +258,7 @@ aviso <- function() {
     div(class = "aviso-sim", strong("Dados simulados: "), paste0(paste(DADOS$partes, collapse = ", "), ". "),
         if ("bairros e refúgios" %in% DADOS$partes) "Para os bairros, crie dados/bairros_vulnerabilidade.csv (ver README). ",
         "Os demais indicadores vêm dos arquivos de dados/. ", txt)
-  else div(class = "aviso-sim", strong("Dados reais carregados de "), normalizePath(PASTA, mustWork = FALSE), ". ", txt)
+  # com dados reais nao se exibe aviso
 }
 
 # ---- Abrangencia geografica de cada dado (selo nos cartoes) -----------
