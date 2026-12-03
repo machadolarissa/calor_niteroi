@@ -420,17 +420,6 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       h5("Ferramentas e referências", style = "margin-top:18px;"),
       p("O painel dialoga com o ", tags$a(href = "https://climasus.github.io/", target = "_blank", rel = "noopener", "climaSUS"),
         ", plataforma aberta que reúne clima, ambiente e saúde pública para o SUS (pacote climasus4r em R, banco climasusDB e sistemas de alerta). O painel usa as mesmas fontes públicas de saúde e clima (DATASUS e INMET). A adoção do climasus4r para importação de dados, ondas de calor e modelos de defasagem distribuída está prevista para uma próxima versão."),
-      h5("Abrangência geográfica das fontes", style = "margin-top:18px;"),
-      tags$table(class = "table table-sm", style = "font-size:.85rem;",
-        tags$thead(tags$tr(tags$th("Fonte"), tags$th("Abrangência"), tags$th("O que significa"))),
-        tags$tbody(
-          tags$tr(tags$td("Open-Meteo (reanálise)"), tags$td(selo("grade")), tags$td("Temperatura e umidade modeladas para o ponto de ", NOME, " (lat ", fmt_coord(MUN$lat[1]), "; lon ", fmt_coord(MUN$lon[1]), "), grade de cerca de 10 km. Não é estação.")),
-          tags$tr(tags$td("INMET (estações)"), tags$td(selo("br")), tags$td("Rede nacional; usa-se a estação mais próxima de ", NOME, ", que pode ficar em outro município. Conferir a estação antes do uso.")),
-          tags$tr(tags$td("SIM (óbitos)"), tags$td(selo("mun")), tags$td("Residentes de ", NOME, " (código IBGE ", substr(MUN$cod_ibge_7[1], 1, 6), "), qualquer local de ocorrência.")),
-          tags$tr(tags$td("SIH/SUS (internações)"), tags$td(selo("mun")), tags$td("Residentes de ", NOME, " internados na rede SUS; não inclui a rede privada.")),
-          tags$tr(tags$td("InfoDengue"), tags$td(selo("mun")), tags$td("Casos estimados de dengue no município, por semana epidemiológica.")),
-          tags$tr(tags$td("Bairros e refúgios"), tags$td(selo("mun")), tags$td("Indicadores por bairro de ", NOME, " (arquivo próprio do CISNit).")),
-          tags$tr(tags$td("Open Data BCN (refúgios)"), tags$td(selo("ref")), tags$td("Barcelona: serve só de modelo de esquema e de lição; não entra nas análises de ", NOME, ".")))),
       if (MOSTRAR_LOGOS) tags$img(src = "logo_cisnit.jpg", alt = "CISNit - Centro de Inteligência em Saúde de Niterói",
                                   style = "display:block;margin:18px auto 0;width:100%;max-width:300px;height:auto;")
     )),
