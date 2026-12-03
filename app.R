@@ -270,9 +270,7 @@ selo <- function(tipo) span(ESCOPO[[tipo]]$txt, class = "selo", style = paste0("
 ch <- function(titulo, escopo = NULL, dl = NULL) card_header(div(style = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;",
   span(titulo, class = "ch-titulo"),
   div(style = "display:flex;align-items:center;", lapply(escopo, selo),
-      if (!is.null(dl)) downloadLink(dl, label = icon("file-csv"), class = "dl-ic", title = "Baixar dados (CSV)"),
-      if (!is.null(dl) && grepl("^dl_(g_|rr$)", dl)) tags$a(href = "#", class = "dl-ic", title = "Baixar gráfico (PNG)",
-        onclick = sprintf("baixarPNG('%s'); return false;", if (dl == "dl_rr") "g_rr" else sub("^dl_", "", dl)), icon("image")))))
+      if (!is.null(dl)) downloadLink(dl, label = icon("file-csv"), class = "dl-ic", title = "Baixar dados (CSV)"))))
 nota <- function(...) p(..., class = "nota-graf")
 
 bloco_def <- function(...) div(class = "def-bloco", ...)
@@ -393,14 +391,6 @@ com_filtros <- function(id, ..., filtros, titulo) {
 }
 js_botoes <- "
 function abrirFiltros(id){ $('#' + id).slideToggle(200, function(){ $(this).trigger($(this).is(':visible') ? 'shown' : 'hidden'); $(window).trigger('resize'); }); }
-function baixarPNG(id){
-  var el = document.getElementById(id), g = el && echarts.getInstanceByDom(el);
-  if (!g) return;
-  var a = document.createElement('a');
-  a.href = g.getDataURL({type: 'png', pixelRatio: 2, backgroundColor: '#fff'});
-  a.download = id + '.png';
-  document.body.appendChild(a); a.click(); a.remove();
-}
 "
 css <- paste0(css, "
 .painel-esq{background:#f3f7f6;border:1px solid #d3e3e0;padding:14px;font-size:.85rem;}
