@@ -563,9 +563,10 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         uiOutput("terr_vul")),
       aviso(),
       card(ch("Mapa dos bairros pelo indicador selecionado", "mun", "dl_g_mapa"), uiOutput("mapa_ui")),
-      card(ch("Bairros ordenados pelo indicador selecionado", "mun", "dl_g_vul"), echarts4rOutput("g_vul", height = 460),
+      layout_columns(col_widths = c(5, 7),
+      card(ch("Bairros ordenados pelo indicador selecionado", "mun", "dl_g_vul"), echarts4rOutput("g_vul", height = 760),
            nota("Fonte: dados/bairros_vulnerabilidade.csv (Censo 2022 do IBGE e dados da Prefeitura de Niterói).")),
-      card(ch("Tabela por bairro", "mun", "dl_t_vul"), DTOutput("t_vul"))))
+      card(ch("Tabela por bairro", "mun", "dl_t_vul"), DTOutput("t_vul")))))
   ))
 
 # ---- Server ----------------------------------------------------------
@@ -851,9 +852,11 @@ server <- function(input, output, session) {
     shiny::validate(need(any(!is.na(b$valor)), "Indicador sem dados: preencha as colunas em dados/bairros_vulnerabilidade.csv (veja o README)."))
     b <- b |> filter(!is.na(valor), valor > 0)   # bairros com valor 0 ficam fora do grafico (continuam na tabela)
     shiny::validate(need(nrow(b) > 0, "Nenhum bairro com valor acima de zero para este indicador."))
-    b |> e_charts(bairro) |> e_bar(valor, name = rotulo_vul(v), legend = FALSE,
+    g <- b |> e_charts(bairro) |> e_bar(valor, name = rotulo_vul(v), legend = FALSE,
                                    itemStyle = list(color = COR$laranja)) |>
       e_flip_coords() |> ec_base(trigger = "item")   # sem rotulos de valor nas barras: o valor aparece na dica (tooltip)
+    g$x$opts$yAxis[[1]]$axisLabel <- list(interval = 0, fontSize = 10)
+    g
   })
   # Mapa coropletico (echarts). Precisa de dados/bairros_niteroi.geojson (ver README).
   output$mapa_ui <- renderUI({
@@ -877,7 +880,7 @@ server <- function(input, output, session) {
     rename(Bairro = bairro, `60+ (%)` = pop_65mais_pct, `Renda mediana` = renda_mediana, `Cob. arbórea (%)` = cobertura_arborea_pct,
            Refúgios = n_refugios, `Cob. refúgio 10 min (%)` = cobertura_refugio_10min_pct, `Índice de prioridade` = indice_prioridade,
            `Mulheres (%)` = pop_feminina_pct, `Gestantes (n)` = gestantes_n, `Vias arborizadas (%)` = moradores_arborizacao_pct),
-    rownames = FALSE, options = list(pageLength = 15, dom = "tp")))
+    rownames = FALSE, options = list(pageLength = 20, dom = "tp", scrollX = TRUE)))
 
   # os filtros ficam em quadro fechado: precisam ser gerados mesmo escondidos
   for (o in c("lim_anos_ui", "des_anos_ui", "terr_des", "terr_vul", "arbo_anos_ui")) outputOptions(output, o, suspendWhenHidden = FALSE)
