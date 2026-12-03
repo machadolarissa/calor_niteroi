@@ -414,7 +414,7 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       aviso(),
       p("Este painel reúne séries de temperatura e umidade, níveis de calor, desfechos em saúde (óbitos e internações) e indicadores de vulnerabilidade e refúgios climáticos do município de ", NOME, ", para subsidiar a gestão da Secretaria Municipal de Saúde, da Defesa Civil e da Secretaria do Clima."),
       p("Ele responde a quatro perguntas de gestão: (1) qual é a situação de calor hoje e nos últimos dias; (2) a partir de que nível de calor o risco à saúde aumenta em ", NOME, "; (3) quanto os episódios de calor já custaram em óbitos e internações; (4) onde priorizar refúgios climáticos, arborização e ações junto à população vulnerável."),
-      if (EH_NIT) p("A estrutura segue as ações do Plano de Adaptação, Mitigação e Resiliência de Niterói (2026) ligadas a calor e saúde, tratadas na seção 6.3 do relatório técnico: refúgios climáticos (Ação 11), monitoramento de temperatura (Ação 17), Plano de Contingência para ondas de calor (Ação 18), arboviroses (Ação 20) e Plano de Clima e Saúde (Ação 21). A aba Ações do Plano (6.3) mostra, para cada ação, o que o painel entrega e acompanha os indicadores das fichas."),
+      if (EH_NIT) p("A estrutura segue as ações do Plano de Adaptação, Mitigação e Resiliência de Niterói (2026) ligadas a calor e saúde, tratadas na seção 6.3 do relatório técnico: refúgios climáticos (Ação 11), monitoramento de temperatura (Ação 17), Plano de Contingência para ondas de calor (Ação 18), arboviroses (Ação 20) e Plano de Clima e Saúde (Ação 21)."),
       p("Cada gráfico traz um selo com a abrangência do dado: município de ", NOME, ", ponto de grade em ", NOME, " (modelo), Brasil ou referência externa."),
       p("Os dados são agregados. Não há acesso a registros individuais, e contagens com menos de 5 casos são ocultadas (LGPD)."),
       h5("Ferramentas e referências", style = "margin-top:18px;"),
@@ -530,40 +530,11 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
                   def("Observação", "Uso como referência de integração clima-saúde; não substitui o boletim da vigilância"))),
       if (ARBO$simulado) div(class = "aviso-sim", strong("Dados simulados para demonstração. "), "Gere dados/infodengue_dengue_niteroi.csv com coletar_dados_calor.R."),
       card(ch("Casos semanais de dengue e temperatura mínima", c("mun","grade"), "dl_g_arbo"), echarts4rOutput("g_arbo", height = 380),
-        nota("Casos estimados de dengue por semana epidemiológica (InfoDengue) e temperatura mínima (Open-Meteo).")))),
-  # ---------- Acoes do Plano (secao 6.3 do relatorio)
-  nav_panel("Ações do Plano (6.3)", value = "acoes",
-    div(style = "padding:10px 16px;",
-      h2(class = "titulo-pag", "Ações do Plano com interface direta com o CISNit"),
-      p(class = "sub-pag", "Seção 6.3 do relatório técnico · Plano de Adaptação, Mitigação e Resiliência de Niterói (2026)"),
-      hr(class = "divisor"),
-      aviso(),
-      layout_columns(col_widths = c(6, 6),
-        card_acao(11, "Arborização e refúgios climáticos",
-          "Expandir e monitorar a arborização urbana e implementar refúgios climáticos (aspersores, piscinas públicas, sombreamento, bebedouros). Líder: SECONSER; curto prazo (até 2030).",
-          "Fornecer a camada de vulnerabilidade e de demanda de saúde para priorizar locais (11.4) e propor indicador de uso e de cobertura.",
-          "Índice de prioridade por bairro (idosos, renda, cobertura arbórea, cobertura de refúgio) e cobertura de refúgio em 10 minutos a pé.", "vul", "Vulnerabilidade e refúgios"),
-        card_acao(17, "Centro de Resiliência, monitoramento e alerta",
-          "Criar o Centro de Resiliência Municipal e aprimorar o monitoramento e alerta da Defesa Civil, incluindo estações de temperatura (17.6) e registro de eventos extremos com consequências (17.4).",
-          "Usar as estações de temperatura como insumo de alerta e fornecer ao registro de eventos extremos os dados de impacto em saúde.",
-          "Situação diária do índice de calor, níveis de calor, janela configurável e série de temperatura.", "sit", "Visão geral"),
-        card_acao(18, "Plano de Contingência para ondas de calor",
-          "Elaborar e publicar Plano de Contingência para ondas de calor (18.4) e atualizar anualmente o Plano de Verão e Defesa Civil (18.2). Líder: SMPD; curtíssimo prazo.",
-          "Redigir o componente de saúde: gatilhos, grupos prioritários e fluxos da rede de saúde.",
-          "Cortes editáveis dos níveis de calor e risco relativo por faixa de exposição, para fundamentar os gatilhos.", "lim", "Limiares e níveis"),
-        card_acao(21, "Diagnóstico e Plano de Clima e Saúde",
-          "Elaborar diagnóstico e plano estratégico de mudança do clima e saúde (21.1), identificar áreas para abrigos (21.2), qualificar a atenção básica (21.3) e consolidar rede de abrigos (21.4). Líder: SMS; curtíssimo prazo (até 2026).",
-          "Coordenação técnica natural do diagnóstico, com séries de morbimortalidade e indicadores de resultado.",
-          "Episódios de calor com óbitos e internações observados, esperados e excesso, razão entre dias em episódio e fora, e proporção de idosos por bairro.", "des", "Desfechos em saúde"),
-        card_acao(20, "Arboviroses (referência clima-saúde)",
-          "Combater e monitorar arboviroses; Wolbachia cobre 100% do território, com redução reportada de cerca de 70% dos casos de dengue, 60% de chikungunya e 40% de zika nas áreas de intervenção.",
-          "Modelo de integração clima-saúde com monitoramento contínuo de resultados, replicável para calor.",
-          "Série semanal de dengue (InfoDengue) junto à temperatura mínima, para acompanhar a ameaça vizinha ao calor.", "arbo", "Arboviroses"))))
+        nota("Casos estimados de dengue por semana epidemiológica (InfoDengue) e temperatura mínima (Open-Meteo)."))))
   ))
 
 # ---- Server ----------------------------------------------------------
 server <- function(input, output, session) {
-  if (!EH_NIT) bslib::nav_hide("abas", "acoes")
   d <- DADOS$d
   cortes <- reactive(c(input$c2, input$c3, input$c4, input$c5))
   anos_all <- sort(unique(year(d$data)))
