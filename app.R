@@ -230,14 +230,14 @@ body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
 .nav-tabs .nav-link{color:#194146;font-weight:500;font-size:14px;border:0;margin:0;padding:15px;}
 .nav-tabs .nav-link:hover{color:#df4e04;background:transparent;}
 .nav-tabs .nav-link.active,.nav-tabs .nav-link.active:hover{background:#12b2aa;color:#fff;}
-.card{background:#fff;border:1px solid #d3e3e0;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.card{background:#fff;border-radius:10px;overflow:hidden;border:1px solid #d3e3e0;box-shadow:0 1px 4px rgba(0,0,0,.08);}
 .card-header{color:#194146;border-bottom:1px solid #d3e3e0;}
 .ch-titulo{font-size:16px;}
 .bslib-sidebar-layout>.sidebar>.sidebar-content{background:#f3f7f6 !important;border:1px solid #d3e3e0;border-radius:0 !important;}
 .aviso-sim{background:#fff4e5;border-color:#f7a941;}
 .titulo-pag{color:#194146;}
 .divisor{width:60px;background:#df4e04;}
-.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.meta-box,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
+.nav-tabs .nav-link,.aviso-sim,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
 ")
 
 # Logos no cabecalho e na Apresentacao: FALSE esconde
@@ -280,13 +280,13 @@ def <- function(rotulo, texto) p(strong(paste0(rotulo, ": ")), texto, style = "m
 COR_OBITO <- "#E04E05"; COR_INTERNA <- "#00526B"
 cor_desfecho <- function(v) if (isTRUE(startsWith(v, "internacoes"))) COR_INTERNA else COR_OBITO
 
-ec_base <- function(p, trigger = "axis", tipos = FALSE) {
+ec_base <- function(p, trigger = "axis", tipos = FALSE, esq = 35, dir = 35) {
   p <- p |> e_text_style(fontFamily = "Segoe UI", color = COR$petroleo) |>
     e_toolbox_feature(feature = "dataView", title = "Ver dados", readOnly = TRUE, lang = c("Dados", "Fechar", "Atualizar"))
   if (tipos) p <- p |> e_toolbox_feature(feature = "magicType", type = list("line", "bar"), title = list(line = "Linhas", bar = "Barras"))
   p <- p |>
     e_toolbox_feature(feature = "saveAsImage", title = "Salvar PNG", pixelRatio = 2) |>
-    e_grid(top = 70, left = 20, right = 30, containLabel = TRUE) |>
+    e_grid(top = 70, left = esq, right = dir, containLabel = TRUE) |>
     e_tooltip(trigger = trigger) |>
     e_color(c(COR$laranja, COR$petroleo, COR$ambar, COR$turquesa, COR$verde))
   # animacao de entrada (elementos aparecem em sequencia) e de atualizacao
@@ -659,7 +659,7 @@ server <- function(input, output, session) {
                        lineStyle = list(color = COR$petroleo, width = 2), itemStyle = list(color = COR$petroleo)) |>
         e_y_axis(index = 1, name = "°C", splitLine = list(show = FALSE))
     p |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |> e_datazoom(type = "slider") |>
-      e_legend(left = 0, top = 0) |> ec_base()
+      e_legend(left = 0, top = 0) |> ec_base(esq = 55, dir = 55)
   })
 
   # ----- Situacao atual
@@ -683,7 +683,7 @@ server <- function(input, output, session) {
       e_add_nested("itemStyle", color) |>
       e_y_axis(name = "Índice de calor máx. (°C)", nameLocation = "middle", nameGap = 38, scale = TRUE) |>
       e_x_axis(axisLabel = list(hideOverlap = TRUE)) |>
-      e_legend(show = FALSE) |> ec_base()
+      e_legend(show = FALSE) |> ec_base(esq = 55, dir = 70)
     g$x$opts$series[[1]]$markLine <- list(symbol = "none", data = linhas)
     g
   })
