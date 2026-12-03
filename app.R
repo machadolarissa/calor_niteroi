@@ -130,6 +130,8 @@ carregar <- function() {
       cobertura_arborea_pct = round(runif(15, 6, 38), 1), n_refugios = rpois(15, 2),
       cobertura_refugio_10min_pct = round(runif(15, 15, 95), 1))
   }
+  # Colunas descritivas opcionais (sexo e gestantes); ficam vazias ate gerar_bairros_sexo_gestantes.R ser rodado
+  for (cl in c("pop_feminina_pct", "gestantes_n")) if (!cl %in% names(bairros)) bairros[[cl]] <- NA_real_
   # Indice de prioridade (0-100): usa so as colunas que tem dado (idosos ↑, renda ↓, arvores ↓, refugio ↓)
   zs <- function(x) if (sum(!is.na(x)) > 1 && sd(x, na.rm = TRUE) > 0) (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE) else rep(NA_real_, length(x))
   comp <- cbind(zs(bairros$pop_65mais_pct), -zs(bairros$renda_mediana), -zs(bairros$cobertura_arborea_pct),
@@ -145,13 +147,15 @@ DADOS <- carregar()
 # Opcoes de desfecho: totais + grupos de CID-10 presentes na base (proposta tecnica; validar com a CODAV)
 ROTULOS_CID <- c(calor_direto = "calor direto (X30, T67)", circulatorio = "circulatório (I00–I99)",
   respiratorio = "respiratório (J00–J99)", renal_desidratacao = "renal e desidratação (N17–N19, E86–E87)",
-  geniturinario = "geniturinário (N00–N39)", gastroenterite = "gastroenterites (A00–A09)")
+  geniturinario = "geniturinário (N00–N39)", gastroenterite = "gastroenterites (A00–A09)",
+  fem = "sexo feminino", masc = "sexo masculino", gestante = "gestantes e puérperas")
 opcoes_desfecho <- function() {
   op <- c("Óbitos (todas as causas)" = "obitos", "Internações (todas as causas)" = "internacoes")
   for (pref in c("obitos", "internacoes")) for (g in names(ROTULOS_CID)) {
     col <- paste0(pref, "_", g)
     if (col %in% names(DADOS$d))
-      op[paste0(if (pref == "obitos") "Óbitos: " else "Internações: ", ROTULOS_CID[[g]])] <- col
+      op[paste0(if (pref == "obitos") "Óbitos: " else "Internações: ",
+                ifelse(g == "gestante", if (pref == "obitos") "gestantes e puérperas (gravidez, parto e puerpério)" else "gravidez, parto e puerpério (CID O00–O99)", ROTULOS_CID[[g]]))] <- col
   }
   op
 }
@@ -256,7 +260,8 @@ ec_base <- function(p, trigger = "axis") {
 
 ROT_VUL <- c(indice_prioridade = "Índice de prioridade (0-100)", pop_65mais_pct = "População 60+ (%)",
              renda_mediana = "Renda mediana (R$)", cobertura_arborea_pct = "Cobertura arbórea (%)",
-             n_refugios = "Refúgios (n)", cobertura_refugio_10min_pct = "Cobertura de refúgio em 10 min a pé (%)")
+             n_refugios = "Refúgios (n)", cobertura_refugio_10min_pct = "Cobertura de refúgio em 10 min a pé (%)",
+             pop_feminina_pct = "Mulheres (%)", gestantes_n = "Gestantes (n)")
 rotulo_vul <- function(v) unname(ROT_VUL[v])
 
 # GeoJSON dos bairros (opcional). Casa o nome da feicao com a coluna bairro por comparacao sem acento/caixa.
@@ -448,7 +453,8 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         selectInput("vul_var", NULL, selected = "pop_65mais_pct", c("Índice de prioridade (0-100)" = "indice_prioridade",
           "População 60+ (%)" = "pop_65mais_pct", "Renda mediana (R$)" = "renda_mediana",
           "Cobertura arbórea (%)" = "cobertura_arborea_pct", "Refúgios (n)" = "n_refugios",
-          "Cobertura de refúgio em 10 min a pé (%)" = "cobertura_refugio_10min_pct")),
+          "Cobertura de refúgio em 10 min a pé (%)" = "cobertura_refugio_10min_pct",
+          "Mulheres (%)" = "pop_feminina_pct", "Gestantes (n)" = "gestantes_n")),
         bloco_def(def("Ação do Plano", "Ação 11 · arborização e refúgios (11.4, 11.5, 21.2)"), def("Índice de prioridade", "Combina maior proporção de idosos, menor renda, menor cobertura arbórea e menor cobertura de refúgios; só aparece quando há pelo menos duas dessas colunas preenchidas"),
                   def("População 60+", "Idosos de 60 anos ou mais (Censo 2022); o IBGE não divulga a faixa de 65 anos por bairro"),
                   def("Uso", "Orientar Ações 11.4, 11.5 e 21.2 do Plano de Niterói"),
@@ -691,7 +697,8 @@ server <- function(input, output, session) {
   })
   output$t_vul <- renderDT(datatable(bairros_sel() |> select(-any_of("k")) |> arrange(desc(indice_prioridade)) |>
     rename(Bairro = bairro, `60+ (%)` = pop_65mais_pct, `Renda mediana` = renda_mediana, `Cob. arbórea (%)` = cobertura_arborea_pct,
-           Refúgios = n_refugios, `Cob. refúgio 10 min (%)` = cobertura_refugio_10min_pct, `Índice de prioridade` = indice_prioridade),
+           Refúgios = n_refugios, `Cob. refúgio 10 min (%)` = cobertura_refugio_10min_pct, `Índice de prioridade` = indice_prioridade,
+           `Mulheres (%)` = pop_feminina_pct, `Gestantes (n)` = gestantes_n),
     rownames = FALSE, options = list(pageLength = 15, dom = "tp")))
 }
 

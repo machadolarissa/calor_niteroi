@@ -24,3 +24,5 @@ Os microdados (`*.rds`), o INMET bruto e a série horária não são versionados
 - `climasus_pipeline.R`: etapa offline com o pacote climasus4r (ondas de calor e modelo de defasagem distribuída). Ainda não testada de ponta a ponta.
 
 O índice de prioridade por bairro só é exibido quando há pelo menos duas colunas preenchidas em `dados/bairros_vulnerabilidade.csv`.
+- `gerar_bairros_sexo_gestantes.R`: acrescenta "Mulheres (%)" (Censo 2022) e "Gestantes (n)" (e-SUS PEC ou SINASC, arquivo `dados/bairros_gestantes.csv`) aos indicadores de vulnerabilidade. Não entram no índice de prioridade.
+- Desfechos por sexo e por gestantes e puérperas (SIM e SIH) são gerados por `gerar_desfechos_cid.R` depois de nova coleta com `coletar_dados_calor.R`.

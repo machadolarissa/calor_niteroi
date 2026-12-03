@@ -173,7 +173,7 @@ coletar_datasus <- function(ano_ini = ANO_INICIO, ano_fim = ANO_FIM - 1) {
   for (a in ano_ini:ano_fim) {
     log_msg("SIM ", a)
     r <- baixar_ano(function() microdatasus::fetch_datasus(year_start = a, year_end = a, uf = UF,
-           information_system = "SIM-DO", vars = c("CODMUNRES", "DTOBITO", "CAUSABAS", "SEXO", "IDADE", "BAIRES", "CODBAIRES")))
+           information_system = "SIM-DO", vars = c("CODMUNRES", "DTOBITO", "CAUSABAS", "SEXO", "IDADE", "BAIRES", "CODBAIRES", "OBITOGRAV", "OBITOPUERP")))
     if (is.null(r)) { log_msg("  SIM ", a, " nao baixado; rode de novo para completar"); next }
     sim[[length(sim) + 1]] <- r |> filter(CODMUNRES == COD_IBGE_6)
   }
@@ -196,7 +196,7 @@ coletar_datasus <- function(ano_ini = ANO_INICIO, ano_fim = ANO_FIM - 1) {
   for (a in ano_ini:ano_fim) for (m in 1:12) {
     log_msg("SIH ", a, "-", sprintf("%02d", m))
     r <- baixar_ano(function() microdatasus::fetch_datasus(year_start = a, month_start = m, year_end = a, month_end = m,
-           uf = UF, information_system = "SIH-RD", vars = c("MUNIC_RES", "DT_INTER", "DIAG_PRINC", "IDADE", "COD_IDADE")))
+           uf = UF, information_system = "SIH-RD", vars = c("MUNIC_RES", "DT_INTER", "DIAG_PRINC", "SEXO", "IDADE", "COD_IDADE")))
     if (is.null(r)) { log_msg("  SIH ", a, "-", m, " nao baixado; rode de novo para completar"); next }
     sih[[length(sih) + 1]] <- r |> filter(MUNIC_RES == COD_IBGE_6)
   }
