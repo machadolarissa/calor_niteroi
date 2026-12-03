@@ -68,6 +68,7 @@ if (is.na(PASTA)) PASTA <- "dados"
 tira_acento <- function(x) tolower(gsub("[^A-Za-z0-9]+", "_", iconv(x, to = "ASCII//TRANSLIT")))
 MUN <- if (file.exists(file.path(PASTA, "municipio.csv"))) read_csv(file.path(PASTA, "municipio.csv"), show_col_types = FALSE) else
   tibble(nome = "Niterói", uf = "RJ", cod_ibge_7 = "3303302", lat = -22.8832, lon = -43.1034)
+VERSAO_DATA <- "03/12/2026"   # atualizar a cada nova versao publicada
 NOME <- MUN$nome[1]; SLUG <- tira_acento(NOME); EH_NIT <- SLUG == "niteroi"
 fmt_coord <- function(x) format(round(x, 2), decimal.mark = ",")
 simular_clima <- function() {
@@ -131,7 +132,7 @@ carregar <- function() {
       cobertura_refugio_10min_pct = round(runif(15, 15, 95), 1))
   }
   # Colunas descritivas opcionais (sexo e gestantes); ficam vazias ate gerar_bairros_sexo_gestantes.R ser rodado
-  for (cl in c("pop_feminina_pct", "gestantes_n")) if (!cl %in% names(bairros)) bairros[[cl]] <- NA_real_
+  for (cl in c("pop_feminina_pct", "gestantes_n", "moradores_arborizacao_pct")) if (!cl %in% names(bairros)) bairros[[cl]] <- NA_real_
   # Indice de prioridade (0-100): usa so as colunas que tem dado (idosos ↑, renda ↓, arvores ↓, refugio ↓)
   zs <- function(x) if (sum(!is.na(x)) > 1 && sd(x, na.rm = TRUE) > 0) (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE) else rep(NA_real_, length(x))
   comp <- cbind(zs(bairros$pop_65mais_pct), -zs(bairros$renda_mediana), -zs(bairros$cobertura_arborea_pct),
@@ -221,7 +222,7 @@ cabecalho <- div(class = "hdr",
   div(class = "hdr-top",
     div(h1("Painel de Calor e Saúde"),
         p("Município de ", NOME, " · Monitoramento de calor extremo, níveis de alerta e impactos na saúde"))),
-  div(class = "hdr-sub", if (EH_NIT) paste0("Município de ", NOME, " · Dados abertos · Modelo de apoio à decisão (2026)") else paste0("Modelo de painel de apoio à gestão · ", NOME, " · Dados abertos")))
+  div(class = "hdr-sub", if (EH_NIT) paste0("Município de ", NOME, " · Dados abertos · Modelo de apoio à decisão (2026) · Versão de ", VERSAO_DATA) else paste0("Modelo de painel de apoio à gestão · ", NOME, " · Dados abertos")))
 
 aviso <- function() {
   txt <- "Os níveis e limiares exibidos são provisórios e devem ser calibrados com a análise local."
@@ -261,7 +262,7 @@ ec_base <- function(p, trigger = "axis") {
 ROT_VUL <- c(indice_prioridade = "Índice de prioridade (0-100)", pop_65mais_pct = "População 60+ (%)",
              renda_mediana = "Renda mediana (R$)", cobertura_arborea_pct = "Cobertura arbórea (%)",
              n_refugios = "Refúgios (n)", cobertura_refugio_10min_pct = "Cobertura de refúgio em 10 min a pé (%)",
-             pop_feminina_pct = "Mulheres (%)", gestantes_n = "Gestantes (n)")
+             pop_feminina_pct = "Mulheres (%)", gestantes_n = "Gestantes (n)", moradores_arborizacao_pct = "Moradores em vias arborizadas (%)")
 rotulo_vul <- function(v) unname(ROT_VUL[v])
 
 # GeoJSON dos bairros (opcional). Casa o nome da feicao com a coluna bairro por comparacao sem acento/caixa.
@@ -452,12 +453,14 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         h6("Indicador"),
         selectInput("vul_var", NULL, selected = "pop_65mais_pct", c("Índice de prioridade (0-100)" = "indice_prioridade",
           "População 60+ (%)" = "pop_65mais_pct", "Renda mediana (R$)" = "renda_mediana",
-          "Cobertura arbórea (%)" = "cobertura_arborea_pct", "Refúgios (n)" = "n_refugios",
+          "Cobertura arbórea (%)" = "cobertura_arborea_pct", "Moradores em vias arborizadas (%)" = "moradores_arborizacao_pct",
+          "Refúgios (n)" = "n_refugios",
           "Cobertura de refúgio em 10 min a pé (%)" = "cobertura_refugio_10min_pct",
           "Mulheres (%)" = "pop_feminina_pct", "Gestantes (n)" = "gestantes_n")),
         bloco_def(def("Ação do Plano", "Ação 11 · arborização e refúgios (11.4, 11.5, 21.2)"), def("Índice de prioridade", "Combina maior proporção de idosos, menor renda, menor cobertura arbórea e menor cobertura de refúgios; só aparece quando há pelo menos duas dessas colunas preenchidas"),
                   def("População 60+", "Idosos de 60 anos ou mais (Censo 2022); o IBGE não divulga a faixa de 65 anos por bairro"),
                   def("Uso", "Orientar Ações 11.4, 11.5 e 21.2 do Plano de Niterói"),
+                  def("Moradores em vias arborizadas", "Moradores cujo trecho de via tem árvores (Censo 2022, pesquisa do entorno dos domicílios, IBGE); indicador próximo, que não substitui a cobertura arbórea"),
                   def("Cobertura de refúgio", "Parcela da população a até 10 minutos a pé de um refúgio (lição de Barcelona)"))),
       aviso(),
       card(ch("Mapa dos bairros pelo indicador selecionado", "mun"), uiOutput("mapa_ui")),
@@ -675,7 +678,7 @@ server <- function(input, output, session) {
     shiny::validate(need(nrow(b) > 0, "Nenhum bairro com valor acima de zero para este indicador."))
     b |> e_charts(bairro) |> e_bar(valor, name = rotulo_vul(v), legend = FALSE,
                                    itemStyle = list(color = COR$laranja)) |>
-      e_labels(position = "right") |> e_flip_coords() |> ec_base(trigger = "item")
+      e_flip_coords() |> ec_base(trigger = "item")   # sem rotulos de valor nas barras: o valor aparece na dica (tooltip)
   })
   # Mapa coropletico (echarts). Precisa de dados/bairros_niteroi.geojson (ver README).
   output$mapa_ui <- renderUI({
@@ -698,7 +701,7 @@ server <- function(input, output, session) {
   output$t_vul <- renderDT(datatable(bairros_sel() |> select(-any_of("k")) |> arrange(desc(indice_prioridade)) |>
     rename(Bairro = bairro, `60+ (%)` = pop_65mais_pct, `Renda mediana` = renda_mediana, `Cob. arbórea (%)` = cobertura_arborea_pct,
            Refúgios = n_refugios, `Cob. refúgio 10 min (%)` = cobertura_refugio_10min_pct, `Índice de prioridade` = indice_prioridade,
-           `Mulheres (%)` = pop_feminina_pct, `Gestantes (n)` = gestantes_n),
+           `Mulheres (%)` = pop_feminina_pct, `Gestantes (n)` = gestantes_n, `Vias arborizadas (%)` = moradores_arborizacao_pct),
     rownames = FALSE, options = list(pageLength = 15, dom = "tp")))
 }
 

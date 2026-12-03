@@ -14,7 +14,7 @@
 #    Contagens menores que 5 devem ser suprimidas (LGPD).
 # Uso: rodar da pasta do projeto, depois de gerar_bairros_censo.R.
 # =====================================================================
-VAR_FEM <- NULL        # ex.: c("V01322","V01323","V01324","V01325","V01326")  <- CONFERIR no dicionario
+VAR_FEM <- "V01008"   # Demografia | Sexo feminino | Pessoas (conferido no dicionario do IBGE)
 suppressPackageStartupMessages({ library(readr); library(dplyr); library(stringr); library(readxl) })
 PASTA <- "dados"; BASE <- "https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios/"
 vul <- read_csv(file.path(PASTA, "bairros_vulnerabilidade.csv"), show_col_types = FALSE)
@@ -27,8 +27,11 @@ if (is.null(VAR_FEM)) {
   dic <- bind_rows(lapply(excel_sheets(dic_f), function(s) tryCatch(read_excel(dic_f, sheet = s, col_types = "text"), error = function(e) NULL)))
   linhas <- apply(dic, 1, function(r) paste(r[!is.na(r)], collapse = " | "))
   cand <- tibble(codigo = str_extract(linhas, "V\\d{4,5}"), descricao = linhas) |>
-    filter(!is.na(codigo), str_detect(descricao, regex("feminino|mulheres", ignore_case = TRUE)))
-  cat("\n=== Candidatas a 'sexo feminino' (CONFERIR) ===\n"); print(cand, n = 60, width = 200)
+    mutate(num = suppressWarnings(as.integer(str_sub(codigo, 2)))) |>
+    # so variaveis de PESSOAS: demografia (V01006-V01041) e cor ou raca (V01317-V01411); exclui as de domicilio
+    filter(!is.na(num), (num >= 1006 & num <= 1223) | (num >= 1317 & num <= 1411), !str_detect(descricao, regex("falecid|mortalidade", ignore_case = TRUE)), str_detect(descricao, regex("feminino|mulher|sexo", ignore_case = TRUE)))
+  cat("\n=== Candidatas a 'sexo feminino' (CONFERIR) ===\n"); print(cand |> select(codigo, descricao), n = 120, width = 220)
+  dir.create(PASTA, showWarnings = FALSE); write_csv(cand |> select(codigo, descricao), file.path(PASTA, "candidatas_sexo_feminino.csv"))
   cat("\nPreencha VAR_FEM com os codigos que somam as mulheres (sem repetir cruzamentos) e rode de novo.\n")
 } else {
   # Procura, entre os arquivos de bairro do IBGE, o que contem as colunas de VAR_FEM

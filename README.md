@@ -26,3 +26,7 @@ Os microdados (`*.rds`), o INMET bruto e a série horária não são versionados
 O índice de prioridade por bairro só é exibido quando há pelo menos duas colunas preenchidas em `dados/bairros_vulnerabilidade.csv`.
 - `gerar_bairros_sexo_gestantes.R`: acrescenta "Mulheres (%)" (Censo 2022) e "Gestantes (n)" (e-SUS PEC ou SINASC, arquivo `dados/bairros_gestantes.csv`) aos indicadores de vulnerabilidade. Não entram no índice de prioridade.
 - Desfechos por sexo e por gestantes e puérperas (SIM e SIH) são gerados por `gerar_desfechos_cid.R` depois de nova coleta com `coletar_dados_calor.R`.
+- `gerar_bairros_renda.R`: mediana do rendimento do responsável por bairro (Censo 2022, IBGE, pasta de rendimento do responsável).
+- `gerar_bairros_arborizacao.R`: moradores em vias arborizadas (%) por bairro (Pesquisa Urbanística do Entorno dos Domicílios, IBGE). É um indicador próximo, que não substitui a cobertura arbórea.
+- Cobertura arbórea, refúgios e gestantes por bairro ainda dependem de dados da Prefeitura, do Plano ou do e-SUS PEC.
+- A data da versão exibida no cabeçalho do painel fica em `VERSAO_DATA` no `app.R`.
