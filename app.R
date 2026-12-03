@@ -135,6 +135,8 @@ carregar <- function() {
   comp <- cbind(zs(bairros$pop_65mais_pct), -zs(bairros$renda_mediana), -zs(bairros$cobertura_arborea_pct),
                 -zs(bairros$cobertura_refugio_10min_pct))
   bruto <- rowMeans(comp, na.rm = TRUE); bruto[is.nan(bruto)] <- NA
+  # O indice so e calculado quando ha pelo menos duas colunas com dado; com uma so, ele apenas repetiria o ranking dessa coluna
+  if (sum(colSums(!is.na(comp)) > 0) < 2) bruto[] <- NA
   bairros$indice_prioridade <- round(100 * pmin(1, pmax(0, bruto / 2 + 0.5)), 1)
   list(d = d, bairros = bairros, simulado = length(partes) > 0, partes = partes)
 }
@@ -252,7 +254,7 @@ ec_base <- function(p, trigger = "axis") {
 }
 
 
-ROT_VUL <- c(indice_prioridade = "Índice de prioridade (0-100)", pop_65mais_pct = "População 65+ (%)",
+ROT_VUL <- c(indice_prioridade = "Índice de prioridade (0-100)", pop_65mais_pct = "População 60+ (%)",
              renda_mediana = "Renda mediana (R$)", cobertura_arborea_pct = "Cobertura arbórea (%)",
              n_refugios = "Refúgios (n)", cobertura_refugio_10min_pct = "Cobertura de refúgio em 10 min a pé (%)")
 rotulo_vul <- function(v) unname(ROT_VUL[v])
@@ -443,11 +445,12 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
       sidebar = sidebar(width = 300, open = "always", class = "sidebar-box",
         uiOutput("terr_vul"),
         h6("Indicador"),
-        selectInput("vul_var", NULL, c("Índice de prioridade (0-100)" = "indice_prioridade",
-          "População 65+ (%)" = "pop_65mais_pct", "Renda mediana (R$)" = "renda_mediana",
+        selectInput("vul_var", NULL, selected = "pop_65mais_pct", c("Índice de prioridade (0-100)" = "indice_prioridade",
+          "População 60+ (%)" = "pop_65mais_pct", "Renda mediana (R$)" = "renda_mediana",
           "Cobertura arbórea (%)" = "cobertura_arborea_pct", "Refúgios (n)" = "n_refugios",
           "Cobertura de refúgio em 10 min a pé (%)" = "cobertura_refugio_10min_pct")),
-        bloco_def(def("Ação do Plano", "Ação 11 · arborização e refúgios (11.4, 11.5, 21.2)"), def("Índice de prioridade", "Combina maior proporção de idosos, menor renda, menor cobertura arbórea e menor cobertura de refúgios"),
+        bloco_def(def("Ação do Plano", "Ação 11 · arborização e refúgios (11.4, 11.5, 21.2)"), def("Índice de prioridade", "Combina maior proporção de idosos, menor renda, menor cobertura arbórea e menor cobertura de refúgios; só aparece quando há pelo menos duas dessas colunas preenchidas"),
+                  def("População 60+", "Idosos de 60 anos ou mais (Censo 2022); o IBGE não divulga a faixa de 65 anos por bairro"),
                   def("Uso", "Orientar Ações 11.4, 11.5 e 21.2 do Plano de Niterói"),
                   def("Cobertura de refúgio", "Parcela da população a até 10 minutos a pé de um refúgio (lição de Barcelona)"))),
       aviso(),
@@ -577,13 +580,13 @@ server <- function(input, output, session) {
     if (isTRUE(input$lim_ma3)) v <- as.numeric(stats::filter(v, rep(1/3, 3), sides = 1))
     x$expo <- v; x$y <- x[[input$lim_des]]; x <- x[!is.na(x$expo), ]
     cortes_q <- unique(quantile(x$expo, c(0, .5, .75, .9, .95, .99, 1), na.rm = TRUE))
-    validate(need(length(cortes_q) >= 4, "Variação insuficiente na exposição."))
+    shiny::validate(need(length(cortes_q) >= 4, "Variação insuficiente na exposição."))
     x$faixa <- cut(x$expo, cortes_q, include.lowest = TRUE, dig.lab = 3)
     m <- glm(y ~ faixa + factor(month(data)) + factor(year(data)), data = x, family = quasipoisson())
     co <- summary(m)$coefficients; ci <- confint.default(m)
     sel <- grep("^faixa", rownames(co))
-    tibble(faixa = levels(x$faixa)[-1], rr = exp(co[sel, 1]), lo = exp(ci[sel, 1]), hi = exp(ci[sel, 2]),
-           dias = as.integer(table(x$faixa)[-1]))
+    tibble(faixa = levels(x$faixa)[-1], rr = unname(exp(co[sel, 1])), lo = unname(exp(ci[sel, 1])),
+           hi = unname(exp(ci[sel, 2])), dias = as.integer(unname(table(x$faixa)[-1])))
   })
   output$g_rr <- renderEcharts4r({
     t <- rr_tab()
@@ -608,7 +611,7 @@ server <- function(input, output, session) {
     x <- d |> filter(year(data) >= input$des_anos[1], year(data) <= input$des_anos[2])
     k <- sel_k("des")
     if (!is.null(k)) {
-      validate(need(!is.null(OB_BAIRRO), paste0("Para filtrar por bairro, gere dados/sim_obitos_bairro_", SLUG, ".csv com coletar_dados_calor.R.")),
+      shiny::validate(need(!is.null(OB_BAIRRO), paste0("Para filtrar por bairro, gere dados/sim_obitos_bairro_", SLUG, ".csv com coletar_dados_calor.R.")),
                need(input$des_var == "obitos", "Internações (SIH) não estão disponíveis por bairro; escolha Óbitos ou o município todo."))
       ob <- OB_BAIRRO |> filter(k %in% !!k) |> group_by(data) |> summarise(o = sum(obitos), .groups = "drop")
       x$obitos <- coalesce(ob$o[match(x$data, ob$data)], 0L)
@@ -661,6 +664,9 @@ server <- function(input, output, session) {
   output$g_vul <- renderEcharts4r({
     v <- input$vul_var; b <- bairros_sel() |> arrange(.data[[v]])
     b$valor <- round(b[[v]], 1)
+    shiny::validate(need(any(!is.na(b$valor)), "Indicador sem dados: preencha as colunas em dados/bairros_vulnerabilidade.csv (veja o README)."))
+    b <- b |> filter(!is.na(valor), valor > 0)   # bairros com valor 0 ficam fora do grafico (continuam na tabela)
+    shiny::validate(need(nrow(b) > 0, "Nenhum bairro com valor acima de zero para este indicador."))
     b |> e_charts(bairro) |> e_bar(valor, name = rotulo_vul(v), legend = FALSE,
                                    itemStyle = list(color = COR$laranja)) |>
       e_labels(position = "right") |> e_flip_coords() |> ec_base(trigger = "item")
@@ -674,6 +680,7 @@ server <- function(input, output, session) {
   output$g_mapa <- renderEcharts4r({
     req(MAPA); v <- input$vul_var
     b <- bairros_sel(); b$valor <- round(b[[v]], 1)
+    shiny::validate(need(any(!is.na(b$valor)), "Indicador sem dados: preencha as colunas em dados/bairros_vulnerabilidade.csv (veja o README)."))
     b |> e_charts(bairro) |> e_map_register("niteroi", MAPA) |>
       e_map(valor, map = "niteroi", name = rotulo_vul(v), roam = TRUE,
             itemStyle = list(areaColor = "#eeeeee", borderColor = "#ffffff"),
@@ -683,7 +690,7 @@ server <- function(input, output, session) {
       ec_base(trigger = "item")
   })
   output$t_vul <- renderDT(datatable(bairros_sel() |> select(-any_of("k")) |> arrange(desc(indice_prioridade)) |>
-    rename(Bairro = bairro, `65+ (%)` = pop_65mais_pct, `Renda mediana` = renda_mediana, `Cob. arbórea (%)` = cobertura_arborea_pct,
+    rename(Bairro = bairro, `60+ (%)` = pop_65mais_pct, `Renda mediana` = renda_mediana, `Cob. arbórea (%)` = cobertura_arborea_pct,
            Refúgios = n_refugios, `Cob. refúgio 10 min (%)` = cobertura_refugio_10min_pct, `Índice de prioridade` = indice_prioridade),
     rownames = FALSE, options = list(pageLength = 15, dom = "tp")))
 }

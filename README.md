@@ -15,3 +15,12 @@ Os microdados (`*.rds`), o INMET bruto e a série horária não são versionados
 ## Referências relacionadas
 
 - [climaSUS](https://climasus.github.io/): plataforma aberta de clima, ambiente e saúde pública para o SUS (pacote [climasus4r](https://bymaxanjos.github.io/climasus4r/), banco climasusDB e sistemas de alerta). Previsto para uso nos scripts de coleta e modelagem em uma próxima versão; os resultados seriam gravados em `dados/` e lidos pelo painel.
+
+## Scripts auxiliares
+
+- `gerar_bairros_censo.R`: indicadores por bairro do Censo 2022 (idosos de 60 anos ou mais e total de moradores).
+- `gerar_geojson_bairros_rj_ibge.R`: baixa a malha de bairros do IBGE (Censo 2022) e grava `dados/bairros_niteroi.geojson`, usado no mapa.
+- `gerar_desfechos_cid.R` e `cid_calor.R`: óbitos e internações por grupo de CID-10 (calor direto, circulatório, respiratório, renal e desidratação, geniturinário, gastroenterites). Os grupos são uma proposta técnica a validar com a vigilância.
+- `climasus_pipeline.R`: etapa offline com o pacote climasus4r (ondas de calor e modelo de defasagem distribuída). Ainda não testada de ponta a ponta.
+
+O índice de prioridade por bairro só é exibido quando há pelo menos duas colunas preenchidas em `dados/bairros_vulnerabilidade.csv`.

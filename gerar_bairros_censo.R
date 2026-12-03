@@ -27,7 +27,7 @@ options(timeout = 600)
 
 baixar <- function(url, destino) {
   utils::download.file(url, destino, mode = "wb", quiet = TRUE, method = "libcurl",
-                       headers = c("User-Agent" = "Mozilla/5.0 (coleta publica)"))
+                       headers = c("User-Agent" = "Mozilla/5.0 (CISNit coleta publica)"))
   stopifnot(file.exists(destino), file.size(destino) > 0); destino
 }
 # Procura no indice da pasta o link que casa com o padrao (os nomes levam data e mudam)
@@ -52,11 +52,16 @@ demo  <- ler_zip_csv(achar(pasta_csv, "bairros_demografia_BR.*\\.zip$"))
 basic <- ler_zip_csv(achar(pasta_csv, "bairros_basico_BR.*\\.zip$"))
 message("Colunas de demografia: ", paste(head(names(demo), 12), collapse = ", "), " ...")
 
+# so_niteroi <- function(x) {
+#   col_mun <- intersect(c("CD_MUN", "CD_MUNICIPIO"), names(x))[1]
+#   if (!is.na(col_mun)) x |> filter(.data[[col_mun]] == COD_MUN)       # CONFERIR: nome da coluna do municipio
+#   else x |> filter(str_detect(toupper(.data$NM_MUN), "NITER"))
+# }
+
 so_niteroi <- function(x) {
-  col_mun <- intersect(c("CD_MUN", "CD_MUNICIPIO"), names(x))[1]
-  if (!is.na(col_mun)) x |> filter(.data[[col_mun]] == COD_MUN)       # CONFERIR: nome da coluna do municipio
-  else x |> filter(str_detect(toupper(.data$NM_MUN), "NITER"))
+  x |> filter(startsWith(as.character(CD_BAIRRO), "3303302"))
 }
+
 demo <- so_niteroi(demo); basic <- so_niteroi(basic)
 stopifnot("Nenhuma linha de Niteroi no arquivo" = nrow(demo) > 0)
 col_bairro <- intersect(c("NM_BAIRRO", "NM_BAIRRO_"), names(demo))[1]; col_cd <- intersect(c("CD_BAIRRO"), names(demo))[1]
