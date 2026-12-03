@@ -206,7 +206,7 @@ css <- sprintf("
 .ch-titulo{font-size:1.1rem;font-weight:700;}
 .dl-ic{font-size:1.5rem;color:%s;margin-left:10px;line-height:1;}
 .nota-graf{font-style:italic;text-align:center;font-size:.78rem;color:#555;margin:6px 24px 10px;}
-.kpi{border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.15);}
+.kpi{border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.15);}
 .selo{display:inline-block;color:#fff;font-size:.68rem;font-weight:600;border-radius:10px;padding:2px 9px;margin-left:4px;white-space:nowrap;}
 ", COR$laranja_queimado, COR$laranja, COR$petroleo, COR$cinza, COR$laranja_queimado,
    COR$petroleo, COR$laranja_queimado, COR$petroleo, COR$laranja, COR$laranja,
@@ -237,7 +237,7 @@ body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
 .aviso-sim{background:#fff4e5;border-color:#f7a941;}
 .titulo-pag{color:#194146;}
 .divisor{width:60px;background:#df4e04;}
-.btn-filtro-pri,.btn-borracha,.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.kpi,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
+.btn-filtro-pri,.btn-borracha,.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
 ")
 
 # Logos no cabecalho e na Apresentacao: FALSE esconde
