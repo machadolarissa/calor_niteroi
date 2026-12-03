@@ -482,9 +482,10 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
         h6("Período"),
         uiOutput("lim_anos_ui")),
       aviso(),
+      layout_columns(col_widths = c(7, 5),
       card(ch("Risco relativo por faixa de exposição", c("grade","mun"), "dl_rr"), echarts4rOutput("g_rr", height = 360),
            nota("Regressão quasi-Poisson por faixas da exposição, com ajuste por mês e ano; barras: IC 95%. Óbitos e internações por residência em ", NOME, " (SIM e SIH).")),
-      card(ch("Tabela de risco relativo", c("grade","mun")), DTOutput("t_rr")))),
+      card(ch("Tabela de risco relativo", c("grade","mun")), DTOutput("t_rr"))))),
   # ---------- Desfechos
   nav_panel("Desfechos em saúde", value = "des",
     com_filtros("des",
@@ -728,7 +729,7 @@ server <- function(input, output, session) {
                   lineStyle = list(color = COR$verde, type = "dashed")) |>
       e_x_axis(name = "Faixa da exposição (referência: faixa mais baixa)", nameLocation = "middle", nameGap = 30) |>
       e_y_axis(name = "Risco relativo", scale = TRUE) |>
-      e_legend(left = 0, top = 0) |> ec_base()
+      e_legend(left = 0, top = 0) |> ec_base(esq = 40, dir = 60)
   })
   output$t_rr <- renderDT(datatable(rr_tab() |> mutate(across(c(rr, lo, hi), ~ round(.x, 2))) |>
     rename(Faixa = faixa, RR = rr, `IC95% inf.` = lo, `IC95% sup.` = hi, Dias = dias),
