@@ -237,7 +237,7 @@ body{font-family:'Montserrat','Segoe UI',Roboto,Arial,sans-serif;}
 .aviso-sim{background:#fff4e5;border-color:#f7a941;}
 .titulo-pag{color:#194146;}
 .divisor{width:60px;background:#df4e04;}
-.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.kpi,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
+.btn-filtro-pri,.btn-borracha,.nav-tabs .nav-link,.card,.card-header,.card-body,.aviso-sim,.kpi,.meta-box,.btn,.selo,.chip,.form-control,.selectize-input{border-radius:0 !important;}
 ")
 
 # Logos no cabecalho e na Apresentacao: FALSE esconde
@@ -368,35 +368,45 @@ kpi_ec <- function(valor, rotulo, cor) {
 }
 
 # Botoes "Filtros" e "Limpar filtros" (borracha); os filtros abrem em um quadro acima dos graficos
-com_filtros <- function(id, ..., filtros) {
+# Painel da esquerda: quadro com o seletor principal e a ficha do indicador; abaixo, botoes e resumo
+com_filtros <- function(id, ..., principal = NULL, notas, filtros) {
   quadro <- paste0(id, "_filtros")
-  # notas metodologicas ficam visiveis no painel da esquerda; os controles abrem no quadro "Filtros"
-  eh_nota <- vapply(filtros, function(x) inherits(x, "shiny.tag") && identical(x$attribs$class, "def-bloco"), logical(1))
   alternar <- sprintf("abrirFiltros('%s')", quadro)
   div(style = "padding:16px 16px 0;",
     div(class = "row g-3",
       div(class = "col-md-3",
-        div(class = "painel-esq",
-          div(class = "filtros-wrap",
-            div(class = "filtros-botoes",
-              tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = alternar, icon("filter"), " Filtros"),
-              actionButton(paste0(id, "_limpar"), "Limpar filtros", icon = icon("eraser"), class = "btn-sm btn-filtro")),
-            div(id = quadro, class = "filtros-quadro", style = "display:none;",
-              div(class = "filtros-grade", filtros[!eh_nota]),
-              div(class = "filtros-rodape",
-                tags$button(type = "button", class = "btn btn-sm btn-filtro", onclick = alternar, "Fechar")))),
-          filtros[eh_nota])),
+        div(class = "quadro-ind", principal, if (!is.null(principal)) tags$hr(), notas),
+        div(class = "filtros-wrap",
+          div(class = "filtros-botoes",
+            tags$button(type = "button", class = "btn btn-sm btn-filtro-pri", onclick = alternar, icon("filter"), " Filtros"),
+            actionButton(paste0(id, "_limpar"), "Limpar filtros", icon = icon("eraser"), class = "btn-sm btn-borracha")),
+          div(id = quadro, class = "filtros-quadro", style = "display:none;",
+            div(class = "filtros-grade", filtros),
+            div(class = "filtros-rodape",
+              tags$button(type = "button", class = "btn btn-sm btn-borracha", onclick = alternar, "Fechar")))),
+        uiOutput(paste0(id, "_resumo"))),
       div(class = "col-md-9", style = "min-width:0;", ...)))
+}
+# Ficha: periodo da fonte e data da extracao
+periodo_fonte <- function(datas) def("Período da fonte", paste(unique(range(year(datas), na.rm = TRUE)), collapse = "–"))
+data_extracao <- function() {
+  f <- file.path(PASTA, "ultima_atualizacao.txt")
+  def("Data da extração", if (file.exists(f)) format(as.Date(substr(readLines(f, n = 1, warn = FALSE), 1, 10), format = "%Y-%m-%d"), "%d/%m/%Y") else VERSAO_DATA)
 }
 js_botoes <- "
 function abrirFiltros(id){ $('#' + id).slideToggle(200, function(){ $(this).trigger($(this).is(':visible') ? 'shown' : 'hidden'); $(window).trigger('resize'); }); }
 "
 css <- paste0(css, "
-.painel-esq{background:#f3f7f6;border:1px solid #d3e3e0;padding:14px;font-size:.85rem;}
-.filtros-wrap{position:relative;margin-bottom:12px;}
+.quadro-ind{background:#ced4dd;border:1px solid #bcc3cd;padding:18px 18px 12px;font-size:.85rem;margin-bottom:22px;}
+.quadro-ind h6{font-weight:700;}
+.quadro-ind hr{border-top:1px solid #8f98a5;opacity:.5;}
+.filtros-wrap{position:relative;}
 .filtros-botoes{display:flex;gap:8px;flex-wrap:wrap;}
-.btn-filtro{background:#fff;border:1px solid #12b2aa;color:#194146;}
-.btn-filtro:hover,.btn-filtro:focus{background:#12b2aa;border-color:#12b2aa;color:#fff;}
+.btn-filtro-pri{background:#337ab7;border:1px solid #2e6da4;color:#fff;}
+.btn-filtro-pri:hover,.btn-filtro-pri:focus{background:#286090;color:#fff;}
+.btn-borracha{background:#fff;border:1px solid #ccc;color:#333;}
+.btn-borracha:hover,.btn-borracha:focus{background:#e6e6e6;color:#333;}
+.filtros-resumo{font-size:13px;color:#5b6b6d;margin:8px 0 16px;line-height:1.35;}
 .filtros-quadro{position:absolute;top:100%;left:0;z-index:1000;margin-top:8px;width:calc(100vw - 80px);max-width:760px;background:#fff;border:1px solid #d3e3e0;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:14px 16px 10px;}
 .filtros-grade{columns:2 240px;column-gap:24px;}
 .filtros-grade h6{break-after:avoid;font-weight:700;color:#194146;}
@@ -429,16 +439,18 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
   # ---------- Situacao atual
   nav_panel("Visão geral", value = "sit",
     com_filtros("sit",
-      filtros = tagList(
+      principal = tagList(
         h6("Janela de análise"),
-        sliderInput("janela", NULL, min = 30, max = 365, value = 90, step = 10, post = " dias"),
+        sliderInput("janela", NULL, min = 30, max = 365, value = 90, step = 10, post = " dias")),
+      notas = bloco_def(def("Ação do Plano", "Ação 17 · monitoramento e alerta"), def("Indicador", "Índice de calor máximo diário"), def("Fonte", "Open-Meteo / INMET"),
+                  def("Medida", "°C"), def("Observação", "Cortes provisórios; calibrar com a aba Limiares"),
+                  periodo_fonte(DADOS$d$data), data_extracao()),
+      filtros = tagList(
         h6("Cortes dos níveis (índice de calor, °C)"),
         numericInput("c2", "Calor 2 a partir de", 32, step = 0.5),
         numericInput("c3", "Calor 3 a partir de", 36, step = 0.5),
         numericInput("c4", "Calor 4 a partir de", 40, step = 0.5),
-        numericInput("c5", "Calor 5 a partir de", 44, step = 0.5),
-        bloco_def(def("Ação do Plano", "Ação 17 · monitoramento e alerta"), def("Indicador", "Índice de calor máximo diário"), def("Fonte", "Open-Meteo / INMET"),
-                  def("Medida", "°C"), def("Observação", "Cortes provisórios; calibrar com a aba Limiares"))),
+        numericInput("c5", "Calor 5 a partir de", 44, step = 0.5)),
       aviso(),
       layout_columns(col_widths = c(4, 4, 4),
         kpi("k_data"), kpi("k_ic"), kpi("k_nivel")),
@@ -454,17 +466,19 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
   # ---------- Limiares
   nav_panel("Limiares e níveis", value = "lim",
     com_filtros("lim",
+      principal = tagList(
+        h6("Desfecho"),
+        selectInput("lim_des", NULL, opcoes_desfecho())),
+      notas = bloco_def(def("Ação do Plano", "Ação 18 · Plano de Contingência de calor"), def("Método", "Regressão quasi-Poisson por faixas da exposição, com ajuste por mês e ano"),
+                  def("Referência", "Faixa mais baixa"), def("Medida", "Risco relativo (IC 95%)"),
+                  def("Limite", "Modelo simplificado; um modelo de defasagem distribuída (DLNM) é o passo seguinte"),
+                  periodo_fonte(DADOS$d$data), data_extracao()),
       filtros = tagList(
         h6("Exposição"),
         selectInput("lim_var", NULL, c("Índice de calor máximo" = "ic_max", "Temperatura máxima" = "tmax", "Temperatura mínima" = "tmin")),
         checkboxInput("lim_ma3", "Média móvel de 3 dias (como no SACS francês)", TRUE),
-        h6("Desfecho"),
-        selectInput("lim_des", NULL, opcoes_desfecho()),
         h6("Período"),
-        uiOutput("lim_anos_ui"),
-        bloco_def(def("Ação do Plano", "Ação 18 · Plano de Contingência de calor"), def("Método", "Regressão quasi-Poisson por faixas da exposição, com ajuste por mês e ano"),
-                  def("Referência", "Faixa mais baixa"), def("Medida", "Risco relativo (IC 95%)"),
-                  def("Limite", "Modelo simplificado; um modelo de defasagem distribuída (DLNM) é o passo seguinte"))),
+        uiOutput("lim_anos_ui")),
       aviso(),
       card(ch("Risco relativo por faixa de exposição", c("grade","mun"), "dl_rr"), echarts4rOutput("g_rr", height = 360),
            nota("Regressão quasi-Poisson por faixas da exposição, com ajuste por mês e ano; barras: IC 95%. Óbitos e internações por residência em ", NOME, " (SIM e SIH).")),
@@ -472,15 +486,17 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
   # ---------- Desfechos
   nav_panel("Desfechos em saúde", value = "des",
     com_filtros("des",
-      filtros = tagList(
+      principal = tagList(
         h6("Desfecho"),
-        selectInput("des_var", NULL, opcoes_desfecho()),
+        selectInput("des_var", NULL, opcoes_desfecho())),
+      notas = bloco_def(def("Ação do Plano", "Ação 21 · Plano de Clima e Saúde"), def("Esperado", "Média diária do mesmo mês nos dias fora de episódio × duração"),
+                  periodo_fonte(DADOS$d$data), data_extracao()),
+      filtros = tagList(
         uiOutput("terr_des"),
         h6("Episódio de calor"),
         numericInput("ep_corte", "Índice de calor mínimo (°C)", 36, step = 0.5),
         numericInput("ep_dias", "Duração mínima (dias)", 3, min = 1, step = 1),
-        uiOutput("des_anos_ui"),
-        bloco_def(def("Ação do Plano", "Ação 21 · Plano de Clima e Saúde"), def("Esperado", "Média diária do mesmo mês nos dias fora de episódio × duração"))),
+        uiOutput("des_anos_ui")),
       aviso(),
       layout_columns(col_widths = c(4, 4, 4),
         kpi("k_ep"), kpi("k_epd"), kpi("k_razao")),
@@ -493,30 +509,33 @@ ui <- page_fluid(theme = tema, tags$head(tags$style(HTML(css)), tags$script(HTML
   # ---------- Arboviroses (Acao 20)
   nav_panel("Arboviroses", value = "arbo",
     com_filtros("arbo",
+      notas = bloco_def(def("Ação do Plano", "Ação 20 · Combater e monitorar arboviroses"), def("Fonte", "InfoDengue (casos estimados por semana epidemiológica)"),
+                  def("Observação", "Uso como referência de integração clima-saúde; não substitui o boletim da vigilância"),
+                  periodo_fonte(ARBO$a$data), data_extracao()),
       filtros = tagList(
-        h6("Período"), uiOutput("arbo_anos_ui"),
-        bloco_def(def("Ação do Plano", "Ação 20 · Combater e monitorar arboviroses"), def("Fonte", "InfoDengue (casos estimados por semana epidemiológica)"),
-                  def("Observação", "Uso como referência de integração clima-saúde; não substitui o boletim da vigilância"))),
+        h6("Período"), uiOutput("arbo_anos_ui")),
       if (ARBO$simulado) div(class = "aviso-sim", strong("Dados simulados para demonstração. "), "Gere dados/infodengue_dengue_niteroi.csv com coletar_dados_calor.R."),
       card(ch("Casos semanais de dengue e temperatura mínima", c("mun","grade"), "dl_g_arbo"), echarts4rOutput("g_arbo", height = 380),
         nota("Casos estimados de dengue por semana epidemiológica (InfoDengue) e temperatura mínima (Open-Meteo).")))),
   # ---------- Vulnerabilidade
   nav_panel("Mapa", value = "vul",
     com_filtros("vul",
-      filtros = tagList(
-        uiOutput("terr_vul"),
+      principal = tagList(
         h6("Indicador"),
         selectInput("vul_var", NULL, selected = "pop_65mais_pct", c("Índice de prioridade (0-100)" = "indice_prioridade",
           "População 60+ (%)" = "pop_65mais_pct", "Renda mediana (R$)" = "renda_mediana",
           "Cobertura arbórea (%)" = "cobertura_arborea_pct", "Moradores em vias arborizadas (%)" = "moradores_arborizacao_pct",
           "Refúgios (n)" = "n_refugios",
           "Cobertura de refúgio em 10 min a pé (%)" = "cobertura_refugio_10min_pct",
-          "Mulheres (%)" = "pop_feminina_pct", "Gestantes (n)" = "gestantes_n")),
-        bloco_def(def("Ação do Plano", "Ação 11 · arborização e refúgios (11.4, 11.5, 21.2)"), def("Índice de prioridade", "Combina maior proporção de idosos, menor renda, menor cobertura arbórea e menor cobertura de refúgios; só aparece quando há pelo menos duas dessas colunas preenchidas"),
+          "Mulheres (%)" = "pop_feminina_pct", "Gestantes (n)" = "gestantes_n"))),
+      notas = bloco_def(def("Ação do Plano", "Ação 11 · arborização e refúgios (11.4, 11.5, 21.2)"), def("Índice de prioridade", "Combina maior proporção de idosos, menor renda, menor cobertura arbórea e menor cobertura de refúgios; só aparece quando há pelo menos duas dessas colunas preenchidas"),
                   def("População 60+", "Idosos de 60 anos ou mais (Censo 2022); o IBGE não divulga a faixa de 65 anos por bairro"),
                   def("Uso", "Orientar Ações 11.4, 11.5 e 21.2 do Plano de Niterói"),
                   def("Moradores em vias arborizadas", "Moradores cujo trecho de via tem árvores (Censo 2022, pesquisa do entorno dos domicílios, IBGE); indicador próximo, que não substitui a cobertura arbórea"),
-                  def("Cobertura de refúgio", "Parcela da população a até 10 minutos a pé de um refúgio (lição de Barcelona)"))),
+                  def("Cobertura de refúgio", "Parcela da população a até 10 minutos a pé de um refúgio (lição de Barcelona)"),
+                  data_extracao()),
+      filtros = tagList(
+        uiOutput("terr_vul")),
       aviso(),
       card(ch("Mapa dos bairros pelo indicador selecionado", "mun", "dl_g_mapa"), uiOutput("mapa_ui")),
       card(ch("Bairros ordenados pelo indicador selecionado", "mun", "dl_g_vul"), echarts4rOutput("g_vul", height = 460),
@@ -593,6 +612,33 @@ server <- function(input, output, session) {
     an <- sort(unique(year(ARBO$a$data)))
     updateSliderInput(session, "arbo_anos", value = c(max(min(an), max(an) - 3), max(an)))
   })
+  # ----- Resumo das selecoes que diferem do padrao (abaixo dos botoes)
+  resumo <- function(...) {
+    a <- unlist(list(...))
+    if (!length(a)) div(class = "filtros-resumo", "Nenhum filtro ativo (valores padrão).")
+    else div(class = "filtros-resumo", strong("Filtros ativos: "), paste(a, collapse = " · "))
+  }
+  difere <- function(x, padrao) !is.null(x) && !identical(as.numeric(x), as.numeric(padrao))
+  bairro_sel <- function(x) if (!is.null(x) && x != "Todos") paste("Bairro:", x)
+  periodo_sel <- function(x, padrao) if (difere(x, padrao)) paste0("Período: ", x[1], "–", x[2])
+  output$sit_resumo <- renderUI(resumo(
+    if (difere(input$janela, 90)) paste("Janela:", input$janela, "dias"),
+    if (difere(cortes(), c(32, 36, 40, 44))) paste0("Cortes: ", paste(cortes(), collapse = " / "), " °C")))
+  output$lim_resumo <- renderUI(resumo(
+    if (!is.null(input$lim_var) && input$lim_var != "ic_max") paste("Exposição:", c(tmax = "temperatura máxima", tmin = "temperatura mínima")[[input$lim_var]]),
+    if (isFALSE(input$lim_ma3)) "Sem média móvel de 3 dias",
+    periodo_sel(input$lim_anos, range(anos_all))))
+  output$des_resumo <- renderUI(resumo(
+    bairro_sel(input$bai_des),
+    if (difere(input$ep_corte, 36)) paste("Episódio: a partir de", input$ep_corte, "°C"),
+    if (difere(input$ep_dias, 3)) paste("Duração mínima:", input$ep_dias, "dias"),
+    periodo_sel(input$des_anos, range(anos_all))))
+  output$vul_resumo <- renderUI(resumo(bairro_sel(input$bai_vul)))
+  output$arbo_resumo <- renderUI({
+    an <- sort(unique(year(ARBO$a$data)))
+    resumo(periodo_sel(input$arbo_anos, c(max(min(an), max(an) - 3), max(an))))
+  })
+
   # ----- Navegacao a partir dos cartoes de acao
   for (id in c("vul", "sit", "lim", "des", "arbo")) local({
     i <- id; observeEvent(input[[paste0("ir_", i)]], updateNavsetTab(session, "abas", selected = i)) })
