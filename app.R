@@ -659,7 +659,7 @@ server <- function(input, output, session) {
       p <- p |> e_line(tempmin, name = "Temp. mínima (°C)", y_index = 1, symbol = "none",
                        lineStyle = list(color = COR$petroleo, width = 2), itemStyle = list(color = COR$petroleo)) |>
         e_y_axis(index = 1, name = "°C", splitLine = list(show = FALSE))
-    p |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |> e_datazoom(type = "slider", left = 90, right = 90, backgroundColor = "#f3faf9", borderColor = "#b9deda",
+    p |> e_x_axis(axisLabel = list(hideOverlap = TRUE)) |> e_datazoom(type = "slider", toolbox = FALSE, left = 90, right = 90, backgroundColor = "#f3faf9", borderColor = "#b9deda",
                fillerColor = "rgba(18,178,170,0.15)",
                dataBackground = list(lineStyle = list(color = "#7fcdc7"), areaStyle = list(color = "#cdebe8", opacity = 1)),
                selectedDataBackground = list(lineStyle = list(color = "#12b2aa"), areaStyle = list(color = "#a8dcd8", opacity = 1)),
